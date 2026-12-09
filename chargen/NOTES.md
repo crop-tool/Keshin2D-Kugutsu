@@ -72,3 +72,25 @@ ComfyUI 0.47, RTX 3090, about 190 s per run at resolution 1024. Runs vary a lot 
 - `st_res1280_001` (1280, 308 s): worse. No face, eye whites or ears; gray neck. Keep 1024.
 - **`st_blueshirt_001`: shirt recolored blue before splitting (`shirt_blue.py`) → a complete `topwear` layer.** see-through groups same-colored neighbors, so give touching parts different colors, then recolor the layer back (`shirt_red.py` → `41_body_red.png`). Also got both bows in `headwear`.
 - Still rough in every run: back hair is painted in behind the head but blotchy, with a faint ghost of the shirt.
+
+**simplegal3: the first model from see-through layers** (`tools/st_build.py` → `build2.py` → `models/simplegal3/`, not in git). Layers from `simplegal2/st_blueshirt_001`, shirt recolored back to red. No Qwen and no color cuts for the parts.
+- `st_build.py` places each layer by its box from `run.json`, splits each lash layer at the eye white's middle (upper/lower), puts the arms (picture pixels below the sleeves that no layer took) under the shirt, and splits `headwear` at the face center into the two bows. Cat ears and bows are extras, as in `prep_build.py`.
+- The face layer stops at the hairline, and the build measures the model scale from `10_head`'s top. The template figure's skull is added above it, but clipped to 12 px under her hair top: the template's skull is taller than hers and showed as a white bump between the ears. Scale 1.02.
+- see-through leaves faint alpha (under 24) all over its layers and a stray pixel in a corner. Both stretched layer boxes to the whole picture; `st_build.py` drops them.
+- Shot at yaw ±25, pitch, closed eyes: no doubled outlines, eyes close cleanly, hair and bows stay attached. Not checked in motion by a person.
+- Left: the back hair is blotchy (visible between strands at the shoulders); the cat ears' cut-off base shows as a straight edge across the top of the hair; brows are thin; the mouth is the engine's vector mouth.
+- `st_build.py` later: `--headwear whole` is now the default (one rigid layer; `split` is simple gal's two bows), every clothing layer (bottomwear, legwear, handwear, topwear, neckwear) goes into the body, and the arms test no longer assumes red hair. Re-running simple gal with `--headwear split` matches the built simplegal3 except a thin line of arm outline.
+
+## 2026-12-09: princess2 (`partsgen/chars/example-princess.png`), the second character through NEW_CHARACTER.md
+
+Shaded art, transparent background (alpha 254, set to 255 before putting her on green), purple irises (measured by eye: (377.5, 273.8) and (493.8, 286.3)). `align_eyes.py`: scale 1.49, rotation −6.1°.
+- 3 see-through runs, about 190 s each: `st_plain_001`, `st_plain_002` and `st_teal_001` (dress hue-turned to teal by `dress_teal.py`; patchy on shaded art and caught some hair highlights).
+- **Only `st_plain_001` kept her cat ears and tiara;** the other two returned human ears and lost the cat ears. Its dress came out separate from the hair without recoloring: light lavender against deep purple is enough contrast. Recolor only parts that really match.
+- `st_build.py` (headwear whole: the tiara) → build2, scale 0.92 → `models/princess2/` (the old partsgen `models/princess` untouched). Turns, pitch and closed eyes look right in still shots.
+- Flaw: her ears, tiara and hair reach the top of the bust frame and are cut off flat there. The template needs headroom above the head (noted for simple gal too).
+
+## 2026-12-09: headroom and green cleanup
+
+- `template.json` has a second frame, `bust_tall` ([150, −340, 2850, 2360]): 300 model px more above the head, same body cut, so the character is drawn at 1024/2700 instead of 1024/2400. Opt-in with `align_eyes.py --frame bust_tall` and `st_build.py --frame bust_tall`; the default `bust` is unchanged (simple gal and princess2 rebuild byte-identical). The princess's ears and tiara fit inside it (`work/princess3/`).
+- Muse's shiori picture had green inside her light hair and specks in the background: the background had been replaced by color across the whole picture. `tools/green_clean.py` sets strong green to the exact key, takes the green spill off mixed edge pixels, and removes blobs under 600 px. It can't bring back hair the key already turned green; re-key from the source by filling from the edges.
+- With `bust_tall`, `st_build.py` also raises char.json `pad_top` by 300 (to 420); at 120 the viewer cut the ear tips flat. princess3 (`st_tall_002`, the run that kept the cat ears) shows whole ears and tiara. Default frame unchanged (princess2 rebuild byte-identical).

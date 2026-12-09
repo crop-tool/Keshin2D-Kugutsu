@@ -7,6 +7,7 @@ Character generator (work in progress). A fixed layout, so generated pictures la
 - `tools/make_guides.py`: draws `template/guides/`: the base figure (the input for `00_base`), a labeled guide, and sheet previews. `make_guides.py tile <bust picture> <slot> <out>` repeats a frame's crop into its sheet so every cell starts aligned; use the 3× upscaled picture as the source.
 
 - `tools/prep_build.py <work folder> <build folder>`: writes the inputs for partsgen's `build2.py` by color cuts (see BUILD_INPUTS.md and NOTES.md for the command). The preferred route.
+- `tools/st_build.py <see-through run> <picture> <build folder>`: the same inputs from see-through layers (COMFY.md). Better than color cuts. Steps for a new character: [NEW_CHARACTER.md](NEW_CHARACTER.md).
 - `tools/assemble.py <work folder> <name>`: builds `models/<name>/` straight from cut parts, borrowing a bundled model's curves (rough; see NOTES.md).
 - `tools/align_eyes.py`: moves, scales and rotates a character picture so its eyes land on the template's eye anchors. Test results so far are in [NOTES.md](NOTES.md).
 

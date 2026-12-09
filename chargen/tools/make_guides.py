@@ -90,7 +90,7 @@ def guides(base, frames=True):
     d = ImageDraw.Draw(g)
     f = font(13)
     for name, fr in T["frames"].items():
-        if name == "bust" or not frames:
+        if name.startswith("bust") or not frames:
             continue
         b = to_px(fr["box"], "bust", g.size)
         d.rectangle(b, outline=COLORS[name], width=2)

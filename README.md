@@ -1,4 +1,4 @@
-# Keshin2D
+# Keshin2D-Kugutsu
 
 <p align="center"><a href="README.jp.md">日本語</a> | <strong>English</strong> | <a href="README.zh-CN.md">简体中文</a></p>
 

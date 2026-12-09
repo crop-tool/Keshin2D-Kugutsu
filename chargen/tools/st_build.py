@@ -21,10 +21,12 @@ ap.add_argument("run")
 ap.add_argument("picture")
 ap.add_argument("out")
 ap.add_argument("--shirt", default="41_body.png")
+ap.add_argument("--frame", default="bust", help="the template frame the picture was aligned to (align_eyes.py --frame)")
+ap.add_argument("--headwear", choices=["whole", "split"], default="whole", help="split: two bows, cut at the face center (simple gal)")
 a = ap.parse_args()
 os.makedirs(os.path.join(a.out, "face"), exist_ok=True)
 
-fx0, fy0, fx1, fy1 = T["frames"]["bust"]["box"]
+fx0, fy0, fx1, fy1 = T["frames"][a.frame]["box"]
 CW, CH = fx1 - fx0, fy1 - fy0
 src = np.asarray(Image.open(a.picture).convert("RGB")).astype(int)
 H, W = src.shape[:2]
@@ -79,7 +81,11 @@ face = layer("10_head.png")
 fa = face[..., 3] > 128
 ys, xs = np.where(fa)
 top = ys.min()
-fig = np.asarray(Image.open(os.path.join(ROOT, "chargen", "template", "guides", "base.png")).convert("L")) < 250
+fig = Image.open(os.path.join(ROOT, "chargen", "template", "guides", "base.png")).convert("L")  # drawn on the bust frame
+bx0, by0, bx1, _ = T["frames"]["bust"]["box"]
+Sb = (bx1 - bx0) / fig.width
+fig = fig.transform((W, H), Image.AFFINE, (S / Sb, 0, (fx0 - bx0) / Sb, 0, S / Sb, (fy0 - by0) / Sb), fillcolor=255)
+fig = np.asarray(fig) < 250
 n, lab = cv2.connectedComponents(u8(fig & (Y < py("chin"))))
 nx, ny = int((T["anchors"]["nose"][0] - fx0) / S), int(py("nose"))
 hair = (layer("03b_front_hair.png")[..., 3] > 128) | (layer("04_back_hair.png")[..., 3] > 128)
@@ -108,17 +114,21 @@ for s in ("L", "R"):
         save(os.path.join(a.out, "face", (n % s) + ".png"), im)
     feats += [white, iris, up, lo, brow]
 
-# neck; body = shirt + whatever of the picture below the sleeves no layer took (her arms)
+# neck; body = arms (picture pixels below the sleeves that no layer took) + every clothing layer, collar on top
 neck = layer("40_neck.png")
 shirt = layer(a.shirt)
-taken = (shirt[..., 3] > 128) | (layer("03b_front_hair.png")[..., 3] > 128)
+CLOTHES = ["bottomwear.png", "legwear.png", "handwear-r.png", "handwear-l.png", a.shirt, "neckwear.png"]
+clothes = [layer(f) for f in CLOTHES]
+bh = layer("04_back_hair.png")
+seen_hair = (layer("03b_front_hair.png")[..., 3] > 128) | ((bh[..., 3] > 128) & (np.abs(bh[..., :3] - src).max(-1) < 60))  # back hair also paints behind the arms
+taken = seen_hair | np.any([c[..., 3] > 128 for c in clothes], axis=0)
 green = (src[..., 1] > 200) & (src[..., 0] < 80) & (src[..., 2] < 140)
-red = (src[..., 0] > 150) & (src[..., 0] - src[..., 1] > 60)
-arms = ~green & ~red & ~taken & (Y > (1500 - fy0) / S)
+arms = ~green & ~taken & (Y > (1500 - fy0) / S)
 arms = cv2.morphologyEx(u8(arms), cv2.MORPH_OPEN, k(3)) > 0
 body = np.zeros((H, W, 4))
 body[arms] = np.dstack([src, np.full((H, W), 255)])[arms]
-body = over(body, shirt)
+for c in clothes:
+    body = over(body, c)
 save(os.path.join(a.out, "face", "40_neck.png"), neck)
 save(os.path.join(a.out, "face", "41_body.png"), body)
 
@@ -130,12 +140,12 @@ save(os.path.join(a.out, "03_front_hair_3x.png"), bald)  # only satisfies the bu
 save(os.path.join(a.out, "03b_front_hair_only_3x.png"), layer("03b_front_hair.png"))
 save(os.path.join(a.out, "04_back_hair_3x.png"), layer("04_back_hair.png"))
 
-# accessories as build extras (top first): headwear split at the face center into the two bows, then the cat ears
+# accessories as build extras (top first): headwear (whole, or the two bows), then animal ears (see-through calls them ears)
 hw = layer("x_headwear.png")
 cx = (T["anchors"]["nose"][0] - fx0) / S
 X = np.arange(W)[None, :] * np.ones((H, 1))
-ACC = [("bow_r", "リボン右", only(hw, X >= cx)), ("bow_l", "リボン左", only(hw, X < cx)),
-       ("catear_l", "猫耳L", layer("11_ears_R.png")), ("catear_r", "猫耳R", layer("11_ears_L.png"))]
+ACC = ([("bow_r", "リボン右", only(hw, X >= cx)), ("bow_l", "リボン左", only(hw, X < cx))] if a.headwear == "split" else [("headwear", "髪飾り", hw)])
+ACC += [("catear_l", "猫耳L", layer("11_ears_R.png")), ("catear_r", "猫耳R", layer("11_ears_L.png"))]
 jobs, layers = {}, []
 for i, (part, lname, im) in enumerate(ACC):
     if im[..., 3].max() < 128:
@@ -143,11 +153,11 @@ for i, (part, lname, im) in enumerate(ACC):
     save(os.path.join(a.out, "x_%s_placed.png" % part), im)
     jobs["9%d" % i] = {"out": "x_" + part}
     layers.append({"name": lname, "job": "9%d" % i, "after": "前髪1", "path": "頭/ピン留め"})
-physics = [
+physics = [] if a.headwear != "split" else [
     {"id": "bowR", "label": "Big bow", "type": "cloth", "attach": "pin", "layers": ["リボン右"], "pivot": [0.5, 0.3], "gain": 0.5, "k": 150, "c": 12.5},
     {"id": "bowL", "label": "Small bow", "type": "cloth", "attach": "pin", "layers": ["リボン左"], "pivot": [0.8, 0.3], "gain": 0.4, "k": 150, "c": 12.5},
 ]
-json.dump({"bang_shadow": {"opacity": 0}, "pad_top": 120, "view": {"cy": 830, "zoom": 0.85},
+json.dump({"bang_shadow": {"opacity": 0}, "pad_top": 120 + T["frames"]["bust"]["box"][1] - fy0, "view": {"cy": 830, "zoom": 0.85},
            "extras": {"jobs": jobs, "layers": layers, "physics": physics},
            "mouthVector": {"line": "#4a2a2a", "lineWidth": 3.5, "inside": ["#c94f5e", "#d45c68"], "tongue": "#ff8a92",
                            "teeth": "#ffffff", "teethMax": 16, "style": 2, "tongueLight": "#ff9aa0"},

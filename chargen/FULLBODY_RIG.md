@@ -22,10 +22,22 @@ Chest physics also reacts to hip sway and bounce now (`stepPhys` takes `body.hip
 ## Deliberately not ported
 
 - `bodyTurn3d`: Unlimited's cylinder turn. Our `bodyTwist` (3D-ish torso twist) already covers it, and is newer.
-- `legSway` as a panel slider: adding it to `TUNE` changes the panel and every model's export. It is read from
-  `model.tune.legSway` (or URL `legSway=`) instead. Add a slider later, shown only for full-body models.
 - `mouthShapes`, `camMouth`, `pinEyes`: the lip-sync / eye-calibration step, later.
 - Unlimited's module split: we kept the single `avatar.js`.
+
+## Building a rigged model (2026-12-09, after Muse's pilots)
+
+Put the keys in the build's `char.json`, not in `model.json` (the build overwrites it). `build2.py` passes
+`bodyPivot`, `bodyY`, `hipStatic`, `hipLean`, `legCurve`, `legIK`, `headSpring` through, and `tune` as a whole
+(write every key: `{"yawMax": 10, "upMax": 5, "downMax": 5, "rollMax": 18, "depth": 1.0, "sway": 2.5, "legSway": 1}`).
+Physics on a built layer (the skirt on シャツ) goes in `extras.physics` with `"base": true`. Arm layers and their physics come from `tools/classify.py arms` (NEW_CHARACTER.md, "Arms").
+
+`"frame": "waist"` in `char.json` sets the body cut (`yMax` 3260), the view and `bodyPivot` 2360: the engine fades
+the body out over 900 px below the pivot, so 2360 is the highest pivot whose fade ends exactly at the waist cut
+(the cut edge stays still). `bust` and `bust_tall` have no pivot (the body turns about the cut, as before).
+
+`legSway` is a panel slider ("Hip sway", in the creator settings) on full-body models only; other models' panels
+and exports are unchanged. URL `legSway=` still works.
 
 ## What was checked (cloud, 2026-12-09, software render, no GPU)
 
@@ -51,9 +63,8 @@ Recheck on WORKBENCH: `regress.py shoot` on our models (shiori-b etc.) before/af
   It only fixes the antler/antenna crop if `align_eyes` targets it (close-set eyes scale the head past the top).
 - Critters: manual layer surgery is the main route for separate arms/skirt/chest; See-through for human gals.
 
-## Open questions for Crops
+## Decided (Crops, 2026-12-09)
 
-1. Chargen frame: waist-up first (arms, chest, skirt top) or straight to full body (legs)?
-   Waist-up needs `bodyPivot` set somewhere near the waist and enough canvas below it to fade.
-2. Should `legSway` get a panel slider (full-body models only), and a `i18n.js` English string?
-3. Which of our models gets the first rig: a new full-body gal from the new frame, or a re-cut of an existing one?
+1. Waist-up first: the `waist` frame. A `full` frame needs a wider canvas than 3000 px and separate leg layers.
+2. `legSway` slider: yes, full-body models only (done).
+3. First rig: WD4 (new gal, waist frame); nieve re-cut second, for chest physics.

@@ -1,0 +1,55 @@
+{
+  "workflow": "classifier.json",
+  "url": "http://192.168.86.11:6900",
+  "timeout": 1800,
+  "images": {
+    "image": [
+      [
+        "4",
+        "image"
+      ]
+    ]
+  },
+  "values": {
+    "prompt": [
+      [
+        "5",
+        "prompt"
+      ]
+    ],
+    "seed": [
+      [
+        "11",
+        "seed"
+      ]
+    ],
+    "steps": [
+      [
+        "11",
+        "steps"
+      ]
+    ],
+    "strength": [
+      [
+        "14",
+        "strength_model"
+      ]
+    ],
+    "prefix": [
+      [
+        "13",
+        "filename_prefix"
+      ]
+    ]
+  },
+  "defaults": {
+    "seed": -1,
+    "prefix": "chargen/{out}_{run}"
+  },
+  "outputs": [
+    "13"
+  ],
+  "layers": {
+    "13": "sheet"
+  }
+}

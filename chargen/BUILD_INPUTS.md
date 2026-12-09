@@ -75,6 +75,8 @@ All optional (defaults in brackets). The ones a flat-colour character will likel
 
 - `mouthVector` [kurage02's pinks], `bang_shadow` [pink, 0.75; use `{"opacity": 0}` for cel shading], `shade` [kurage colours], `tune` [`yawMax 10 …`], `params` [`mouthForm −0.1, mouthWidth 0.85`] (`:1043-1082, 1665-1668`).
 - `pad_top` [0]. Needed if anything sits above the top of the model (her cat ears reach model y≈−33). Also `view`.
+- `frame` [none = body cut at 2360]: a model frame from `template.json` (`bust`, `bust_tall`, `waist`); sets `yMax` (the frame's bottom), `view` when not given, and `bodyPivot` when the frame has one. Added 2026-12-09.
+- Empty measured layers (`白目`, `瞳ベース`, `アイライン線`, `下唇線`, `眉毛`) no longer crash the build: the curve comes from the other eye layers, else the template anchors (2026-12-09). `mouthVector: null` draws no mouth.
 - `alpha_full` [off]. Set ~250 if generated alpha tops out at 254.
 - `extras` (`jobs`/`layers`/`physics`/`pins`), `physics_tune`, `hair_rigid`, `hat`, `layer_order`.
 - Fit fixes, only for generated cleanup pictures: `iris_scale`, `iris_dy`, `iris_mirror`, `brow_scale`, `ear_scale`, `head_fit_*`, `head_tone*`, `eye_frame.*`, `key_eye_*`, `key_mouth_scale`, `*_shift`, `neck_*`.

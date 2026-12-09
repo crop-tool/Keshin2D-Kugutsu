@@ -8,6 +8,8 @@
 Leaves the character's own colors alone unless they are green, so check that nothing on her is green first.
 """
 import argparse
+import os
+import shutil
 
 import cv2
 import numpy as np
@@ -33,4 +35,7 @@ small = [i for i in range(1, n) if st[i, 4] < a.speck]
 specks = np.isin(lab, small)
 out[specks] = KEY
 Image.fromarray(out.astype(np.uint8)).save(a.out)
+side = os.path.splitext(a.src)[0] + ".json"  # align_eyes.py's frame record travels with the picture
+if os.path.exists(side):
+    shutil.copyfile(side, os.path.splitext(a.out)[0] + ".json")
 print("background %d px, despilled %d px, specks removed %d px in %d blobs" % (bg.sum(), spill.sum(), specks.sum(), len(small)))

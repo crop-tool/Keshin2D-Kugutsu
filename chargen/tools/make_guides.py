@@ -90,7 +90,7 @@ def guides(base, frames=True):
     d = ImageDraw.Draw(g)
     f = font(13)
     for name, fr in T["frames"].items():
-        if name.startswith("bust") or not frames:
+        if "view" in fr or not frames:  # model frames (bust, waist...) aren't crops of the bust picture
             continue
         b = to_px(fr["box"], "bust", g.size)
         d.rectangle(b, outline=COLORS[name], width=2)

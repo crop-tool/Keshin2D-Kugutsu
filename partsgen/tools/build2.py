@@ -682,20 +682,49 @@ else:
 
 # ---------- エンジンの座標系へ合わせる（頭頂 y=111、あご先 y=1167、顔の中心 x=1500。最初のモデル（パーツ分け済みの PSD）の座標）
 S = 1056.0 / (chin - head_top)
-OW, OH, YMAX = 3000, 2362, 2360
-PADY = int(CHAR.get('pad_top', 0))      # 頭頂より上へはみ出すパーツ（帽子など）のための余白。レイヤーの y は負になる
+# char.json "frame" (chargen/template/template.json: bust, bust_tall, waist): body cut (yMax), default view and body pivot.
+# No frame: the bust cut at 2360, as before
+TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "chargen", "template", "template.json")
+FRAME = json.load(open(TEMPLATE, encoding="utf-8"))["frames"][CHAR["frame"]] if CHAR.get("frame") else None
+if FRAME is not None and "view" not in FRAME:
+    raise SystemExit("frame %s is a crop, not a model frame" % CHAR["frame"])
+# "fit": "picture" (waist_wide): the frame's numbers follow the picture through the head-based scale, so a character
+# whose head is small for her eye spacing (scale well above 1) keeps her hands above the body cut. Others: model px as is
+FIT_PIC = bool(FRAME and FRAME.get("fit") == "picture")
 ox, oy = int(round(1500 - S * cxm)), int(round(111 - S * head_top))
+fy = (lambda v: oy + S * (v - FRAME["box"][1])) if FIT_PIC else (lambda v: v)
+YMAX = int(round(fy(FRAME["box"][3]))) if FRAME else 2360
+OW, OH = 3000, YMAX + 2
+
+
+def anchor(k, model=False):
+    """A template anchor on this build's canvas (a chargen picture's eyes sit on them), or in model px (fallbacks for empty face layers)."""
+    T_ = json.load(open(TEMPLATE, encoding="utf-8"))
+    bx_, by_ = (FRAME or T_["frames"]["bust"])["box"][:2]
+    cx_, cy_ = T_["anchors"][k][0] - bx_, T_["anchors"][k][1] - by_
+    return (ox + S * cx_, oy + S * cy_) if model else (cx_, cy_)
+
+
+PADY = int(CHAR.get('pad_top', 0))      # 頭頂より上へはみ出すパーツ（帽子など）のための余白。レイヤーの y は負になる
 sw, sh = int(round(Ww * S)), int(round(Hh * S))
+# a frame wider than the model's 0..3000 (waist_wide: arms held out) gets room on both sides, as far as the picture
+# reaches after scaling (the head sets the scale, so arms can land well outside); layer x can go negative. Others: 0
+PADX = 0
+if FRAME and (FRAME["box"][0] < 0 or FRAME["box"][2] > OW):
+    PADX = int(max(0, -ox, ox + sw - OW)) + 4                                # the whole canvas: arm layers reach past the base
+OWP = OW + 2 * PADX
+if PADX:
+    print("side padding %d px (model x %d..%d)" % (PADX, -PADX, OW + PADX))
 
 
 def place(rgb, a):
     pm = np.dstack([rgb * a[..., None], a * 255]).astype(np.float32)
     sm = cv2.resize(pm, (sw, sh), interpolation=cv2.INTER_AREA)
-    c = np.zeros((OH + PADY, OW, 4), np.float32)
-    yo = oy + PADY
-    x0, y0 = max(0, ox), max(0, yo)
-    x1, y1 = min(OW, ox + sw), min(OH + PADY, yo + sh)
-    c[y0:y1, x0:x1] = sm[y0 - yo:y1 - yo, x0 - ox:x1 - ox]
+    c = np.zeros((OH + PADY, OWP, 4), np.float32)
+    yo, xo = oy + PADY, ox + PADX
+    x0, y0 = max(0, xo), max(0, yo)
+    x1, y1 = min(OWP, xo + sw), min(OH + PADY, yo + sh)
+    c[y0:y1, x0:x1] = sm[y0 - yo:y1 - yo, x0 - xo:x1 - xo]
     al = c[..., 3] / 255
     return np.where(al[..., None] > 1e-4, c[..., :3] / np.maximum(al[..., None], 1e-4), 0), al
 
@@ -1053,8 +1082,11 @@ if EYE_MARKS is not None:
     spec.insert([n_ for n_, *_ in spec].index("輪郭ベース") + 1, ("目の下の印", "頭/顔/印", EYE_MARKS, False))
 # ---------- 表情差分（乗算で顔に重ねる。顔の形での切り抜きはエンジンがする）
 def eye_c(nm):
-    ys_, xs_ = np.where(L[nm][1] > 0.5)
-    return float(xs_.mean()), float(ys_.mean())
+    for n_ in (nm, nm.replace("21_iris", "20_eye_white")):
+        ys_, xs_ = np.where(L[n_][1] > 0.5)
+        if len(ys_):
+            return float(xs_.mean()), float(ys_.mean())
+    return anchor("eye_r" if nm.endswith("L") else "eye_l")     # no eye layers: where the picture's eye was aligned
 blush = np.zeros((Hh, Ww), np.float32)
 lines = np.zeros((Hh, Ww), np.uint8)
 for nm in ("21_iris_L", "21_iris_R"):
@@ -1299,7 +1331,7 @@ class Sparse:
 def place_sparse(sp):
     """切り出した絵を、モデルの座標へ縮めて置く。返すのは（色, 不透明度, 左上 x, 左上 y）。y は余白 PADY を足した値"""
     pm = np.dstack([sp.rgb * sp.a[..., None], sp.a * 255]).astype(np.float32)
-    fx0, fy0 = ox + S * sp.x, oy + PADY + S * sp.y
+    fx0, fy0 = ox + PADX + S * sp.x, oy + PADY + S * sp.y
     ix0, iy0 = int(np.floor(fx0)), int(np.floor(fy0))
     w_, h_ = int(np.ceil(sp.a.shape[1] * S + 2)), int(np.ceil(sp.a.shape[0] * S + 2))
     M_ = np.float32([[S, 0, fx0 - ix0], [0, S, fy0 - iy0]])
@@ -1461,8 +1493,8 @@ for mv_ in CHAR.get("layer_order") or []:
 
 layers, alpha_of = [], {}
 PIN_PIECES = {}                          # ピンごとに分けた髪飾りの、付いている点（モデルの座標。pin_split）
-comp = np.zeros((OH + PADY, OW, 3), np.float32)
-ca = np.zeros((OH + PADY, OW), np.float32)
+comp = np.zeros((OH + PADY, OWP, 3), np.float32)
+ca = np.zeros((OH + PADY, OWP), np.float32)
 for i, (name, path, src, hidden, *ex) in enumerate(spec):
     fn = "L%03d.png" % i
     opt = ex[0] if ex else {}
@@ -1480,13 +1512,13 @@ for i, (name, path, src, hidden, *ex) in enumerate(spec):
             cx0, cy0, cx1, cy1 = xs_.min(), ys_.min(), xs_.max() + 1, ys_.max() + 1
             # モデルの絵の範囲（左右 0〜OW、上は余白まで、下は YMAX）からはみ出す分は切る
             gx0, gy0 = max(x0 + cx0, 0), max(y0 + cy0, 0)
-            gx1, gy1 = min(x0 + cx1, OW), min(y0 + cy1, YMAX + PADY)
+            gx1, gy1 = min(x0 + cx1, OWP), min(y0 + cy1, YMAX + PADY)
             if gx1 > gx0 and gy1 > gy0:
                 r_, a_ = r_[gy0 - y0:gy1 - y0, gx0 - x0:gx1 - x0], a_[gy0 - y0:gy1 - y0, gx0 - x0:gx1 - x0]
                 cv2.imwrite(os.path.join(out, "parts", fn), rgba(r_, a_))
-                layers.append(dict(id=i, name=name, path=path, src=fn, x=int(gx0), y=int(gy0) - PADY, w=int(gx1 - gx0), h=int(gy1 - gy0),
+                layers.append(dict(id=i, name=name, path=path, src=fn, x=int(gx0) - PADX, y=int(gy0) - PADY, w=int(gx1 - gx0), h=int(gy1 - gy0),
                                    opacity=OP, blend=BL, clip=False, hidden=hidden))
-                alpha_of[name] = (a_, int(gx0), int(gy0) - PADY)
+                alpha_of[name] = (a_, int(gx0) - PADX, int(gy0) - PADY)
                 aa = a_ * OP
                 comp[gy0:gy1, gx0:gx1] = comp[gy0:gy1, gx0:gx1] * (1 - aa[..., None]) + r_ * aa[..., None]
                 ca[gy0:gy1, gx0:gx1] = ca[gy0:gy1, gx0:gx1] + aa * (1 - ca[gy0:gy1, gx0:gx1])
@@ -1508,14 +1540,14 @@ for i, (name, path, src, hidden, *ex) in enumerate(spec):
             ap_ = a * (lab_ == j_)
             ys_, xs_ = np.where(ap_ > 0.004)
             x0, y0 = max(0, xs_.min() - 2), max(0, ys_.min() - 2)
-            x1, y1 = min(OW, xs_.max() + 3), min(YMAX + PADY, ys_.max() + 3)
+            x1, y1 = min(OWP, xs_.max() + 3), min(YMAX + PADY, ys_.max() + 3)
             k_ += 1
             nm_, fn_ = "髪飾り%d" % k_, "L%03d_%d.png" % (i, k_)
             cv2.imwrite(os.path.join(out, "parts", fn_), rgba(rgb[y0:y1, x0:x1], ap_[y0:y1, x0:x1]))
-            layers.append(dict(id=10000 + i * 20 + k_, name=nm_, path=path, src=fn_, x=int(x0), y=int(y0) - PADY, w=int(x1 - x0), h=int(y1 - y0),
+            layers.append(dict(id=10000 + i * 20 + k_, name=nm_, path=path, src=fn_, x=int(x0) - PADX, y=int(y0) - PADY, w=int(x1 - x0), h=int(y1 - y0),
                                opacity=OP, blend=BL, clip=False, hidden=hidden))
-            alpha_of[nm_] = (ap_[y0:y1, x0:x1], int(x0), int(y0) - PADY)
-            PIN_PIECES[nm_] = [round((x0 + x1) / 2.0, 1), round((y0 + y1) / 2.0 - PADY, 1)]   # 付いている点 = ピンのまん中
+            alpha_of[nm_] = (ap_[y0:y1, x0:x1], int(x0) - PADX, int(y0) - PADY)
+            PIN_PIECES[nm_] = [round((x0 + x1) / 2.0 - PADX, 1), round((y0 + y1) / 2.0 - PADY, 1)]   # 付いている点 = ピンのまん中
             if not hidden:
                 comp = comp * (1 - ap_[..., None]) + rgb * ap_[..., None]
                 ca = ca + ap_ * (1 - ca)
@@ -1529,11 +1561,11 @@ for i, (name, path, src, hidden, *ex) in enumerate(spec):
         alpha_of[name] = (np.zeros((4, 4), np.float32), 1498, 1000)
         continue
     x0, y0 = max(0, xs_.min() - 2), max(0, ys_.min() - 2)
-    x1, y1 = min(OW, xs_.max() + 3), min(YMAX + PADY, ys_.max() + 3)
+    x1, y1 = min(OWP, xs_.max() + 3), min(YMAX + PADY, ys_.max() + 3)
     cv2.imwrite(os.path.join(out, "parts", fn), rgba(rgb[y0:y1, x0:x1], a[y0:y1, x0:x1]))
-    layers.append(dict(id=i, name=name, path=path, src=fn, x=int(x0), y=int(y0) - PADY, w=int(x1 - x0), h=int(y1 - y0),
+    layers.append(dict(id=i, name=name, path=path, src=fn, x=int(x0) - PADX, y=int(y0) - PADY, w=int(x1 - x0), h=int(y1 - y0),
                        opacity=OP, blend=BL, clip=False, hidden=hidden))
-    alpha_of[name] = (a[y0:y1, x0:x1], int(x0), int(y0) - PADY)
+    alpha_of[name] = (a[y0:y1, x0:x1], int(x0) - PADX, int(y0) - PADY)
     if not hidden and BL == "normal":
         aa = a * OP
         if name.startswith("瞳ベース"):
@@ -1570,9 +1602,9 @@ if os.environ.get("IRIS_BASE") and os.environ.get("IRIS_3D_BASE") and os.environ
             ys_, xs_ = np.where(a > 0.004)
             fn = "L%03d.png" % len(layers)
             x0, y0 = max(0, xs_.min() - 2), max(0, ys_.min() - 2)
-            x1, y1 = min(OW, xs_.max() + 3), min(YMAX + PADY, ys_.max() + 3)
+            x1, y1 = min(OWP, xs_.max() + 3), min(YMAX + PADY, ys_.max() + 3)
             cv2.imwrite(os.path.join(out, "parts", fn), rgba(rgb[y0:y1, x0:x1], a[y0:y1, x0:x1]))
-            layers.append(dict(id=len(layers), name=nm3_ + tom, path="表情差分", src=fn, x=int(x0), y=int(y0) - PADY, w=int(x1 - x0), h=int(y1 - y0),
+            layers.append(dict(id=len(layers), name=nm3_ + tom, path="表情差分", src=fn, x=int(x0) - PADX, y=int(y0) - PADY, w=int(x1 - x0), h=int(y1 - y0),
                                opacity=1.0, blend="normal", clip=False, hidden=True))
     print("瞳の立体感: 地と 光の 2 層を 足した")
 cv2.imwrite(os.path.join(out, "_composite.png"), rgba(comp, ca))
@@ -1653,20 +1685,79 @@ def centroid(name):
     return [round(float(px + xs2.mean()), 1), round(float(py + ys2.mean()), 1)]
 
 
+# Empty face layers (masks, button eyes, no drawn mouth) can't be measured: take the curve from what is there, else the
+# template's anchors, instead of crashing or writing NaN. Builds whose layers all have content don't reach this.
+def has(name, t=0.5):
+    return bool((alpha_of[name][0] > t).any())
+
+
+def ellipse_lids(cx, cy, hw, hh):
+    xa, xb = int(round(cx - hw)), int(round(cx + hw))
+    u = np.clip((np.arange(xa, xb + 1) - cx) / hw, -1, 1)
+    d = hh * np.sqrt(1 - u * u)
+    return {"xa": xa, "xb": xb, "U": [round(float(cy - t), 1) for t in d], "L": [round(float(cy + t), 1) for t in d]}
+
+
+def eye_curves(s):
+    white, iris, lash = "白目" + s, "瞳ベース" + s, "アイライン線" + s
+    ax, ay = anchor("eye_" + s.lower(), True)
+    if has(white):
+        lid = lid_curves(white)
+    else:
+        if has(iris):
+            a, px, py = alpha_of[iris]
+            x0_, x1_, y0_, y1_ = _bbox(a > 0.5)
+            ax, ay, hw, hh = px + (x0_ + x1_) / 2.0, py + (y0_ + y1_) / 2.0, max((x1_ - x0_) * 0.62, 20), max((y1_ - y0_) * 0.55, 12)
+        else:
+            hw, hh = 121 * S, 52 * S                              # kurage02's eye, which the anchors come from
+        lid = ellipse_lids(ax, ay, hw, hh)
+        print("empty %s: eye lids from %s" % (white, iris if has(iris) else "the template"))
+    mid = [round((lid["xa"] + lid["xb"]) / 2.0, 1), round(float(np.mean(lid["U"] + lid["L"])), 1)]  # lists joined: mean of both lids
+    ir = centroid(iris) if has(iris) else (centroid(white) if has(white) else mid)
+    if has(lash):
+        ln = bottom_edge(lash)
+    else:
+        ln = {"xa": lid["xa"], "xb": lid["xb"], "Y": lid["U"]}  # the upper lid itself
+        print("empty %s: lash line = upper lid" % lash)
+    return dict(lid, iris=ir, lash=ln), mid
+
+
+def brow_point(s, eye_mid):
+    if has("眉毛" + s):
+        return centroid("眉毛" + s)
+    bx, by = anchor("brow_" + s.lower(), True)
+    ex, ey = anchor("eye_" + s.lower(), True)
+    print("empty 眉毛%s: brow point from the template, relative to the eye" % s)
+    return [round(eye_mid[0] + bx - ex, 1), round(eye_mid[1] + by - ey, 1)]
+
+
+def mouth_line():
+    if has("下唇線", 0.3):
+        return center_line("下唇線")
+    mx, my = anchor("mouth", True)
+    print("empty 下唇線: mouth line from the template")
+    xa, xb = int(round(mx - 72 * S)), int(round(mx + 72 * S))
+    return {"xa": xa, "xb": xb, "Y": [round(float(my), 1)] * (xb - xa + 1)}
+
+
+(eyeR, midR), (eyeL, midL) = eye_curves("R"), eye_curves("L")
 curves = {
-    "eyeR": dict(lid_curves("白目R"), iris=centroid("瞳ベースR"), lash=bottom_edge("アイライン線R")),
-    "eyeL": dict(lid_curves("白目L"), iris=centroid("瞳ベースL"), lash=bottom_edge("アイライン線L")),
-    "mouth": center_line("下唇線"),
+    "eyeR": eyeR,
+    "eyeL": eyeL,
+    "mouth": mouth_line(),
     "face": row_halfwidth("輪郭ベース"),
-    "browR": centroid("眉毛R"),
-    "browL": centroid("眉毛L"),
+    "browR": brow_point("R", midR),
+    "browL": brow_point("L", midL),
 }
 # 調整の初期値（char.json の tune・params で置き換える。無ければ、最初のモデルで動かしながら決めた値）
 TUNE = CHAR.get("tune", {"yawMax": 10, "upMax": 5, "downMax": 5, "rollMax": 18, "depth": 1.0, "sway": 2.5})
 PARAMS_DEF = CHAR.get("params", {"mouthForm": -0.1, "mouthWidth": 0.85})     # 口の形・口の幅の初期値
 # 口の色と線。設定に無いときは、新しい描き方（style 2）と、kurage02 で決めた色で始める
 MOUTH_VEC = CHAR.get("mouthVector", {"style": 2, "line": "#9a3a40", "lineWidth": 3.5, "inside": ["#c94f5e", "#d45c68"], "tongue": "#ff8a92", "tongueLight": "#ff9aa0", "teeth": "#ffffff", "teethMax": 16})
-MODEL = {"view": CHAR["view"]} if CHAR.get("view") else {}
+VIEW_ = CHAR.get("view") or (FRAME or {}).get("view")
+if VIEW_ and FIT_PIC and not CHAR.get("view"):
+    VIEW_ = dict(VIEW_, cy=int(round(fy(VIEW_["cy"]))), zoom=round(VIEW_["zoom"] / S, 3))
+MODEL = {"view": VIEW_} if VIEW_ else {}
 MODEL["fit"] = {"s": round(float(S), 6), "ox": ox, "oy": oy}      # 3 倍の絵の座標 → モデルの座標（x' = ox + s・x）。基準画像と同じ縮尺で並べる道具（fidscale.py）が使う
 MODEL.update({"size": [OW, 6000], "yMax": YMAX, "tune": TUNE, "params": PARAMS_DEF, "neck": {"complete": bool(os.environ.get("NECKDOWN") or os.environ.get("NECK_ONLY"))}, "mouthVector": MOUTH_VEC, "layers": layers, "curves": curves})
 # 揺れ物の動かし方（エンジンの physics）。レイヤーがそろっているものだけ渡す。physics_tune は、画面の「今の調整値を書き出す」で出した値
@@ -1818,7 +1909,12 @@ if KEY_MOUTH and KEY_MOUTH_IMG:
 # castShadow: 落ち影（あごの下の影・髪の影を、エンジンが、手前の物の形から毎フレーム描く。js/avatar.js の「落ち影」。書かなければ、無し）
 # bodyTwist: 体のひねりの、奥行きの形（js/avatar.js の BTW。書かなければ、エンジンの既定の値）
 # headDrop: 頭（顔・髪・耳・髪飾り）の全体を、体に対して下げる量（モデルの画素。書かなければ 0。えりの無い服で、首が長く見えるときなど）
-for k_ in ("browAmp", "browTint", "lashOver", "lidShadow", "expr", "pinAttach", "mouthKeySharp", "keyMouthShapes", "keyMouthAdjust", "faceExprs", "noseAxis", "hairWrap", "diffAttach", "eyeLineClip", "hatDome", "castShadow", "bodyTwist", "headDrop", "hairColor", "twin", "hands", "clips", "acts", "pitchChinFlat", "browUnder", "keyEyeUnderPin", "keyEyeWhiteFade"):
+# full-body rig (js/avatar.js; chargen/FULLBODY_RIG.md). bodyPivot defaults to the frame's
+if CHAR.get("bodyPivot") is None and FRAME and FRAME.get("bodyPivot") is not None:
+    CHAR["bodyPivot"] = int(round(fy(FRAME["bodyPivot"])))
+if CHAR.get("bodyPivot") is not None and not CHAR["bodyPivot"] < YMAX:
+    print("bodyPivot %s is not above the body cut (yMax %d): the engine ignores it" % (CHAR["bodyPivot"], YMAX))
+for k_ in ("bodyPivot", "bodyY", "hipStatic", "hipLean", "legCurve", "legIK", "headSpring", "browAmp", "browTint", "lashOver", "lidShadow", "expr", "pinAttach", "mouthKeySharp", "keyMouthShapes", "keyMouthAdjust", "faceExprs", "noseAxis", "hairWrap", "diffAttach", "eyeLineClip", "hatDome", "castShadow", "bodyTwist", "headDrop", "hairColor", "twin", "hands", "clips", "acts", "pitchChinFlat", "browUnder", "keyEyeUnderPin", "keyEyeWhiteFade"):
     if CHAR.get(k_) is not None:
         MODEL[k_] = CHAR[k_]                        # 眉の動きの大きさ、キャラごとの表情の足し・上書き。pinAttach: 髪飾りの動き（"skin" = 頭の面に沿う）
 if EYE_MARKS is not None and "目の下の印" in LAYER_NAMES_:

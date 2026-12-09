@@ -109,3 +109,7 @@ Not built. Wait until the per-character steps settle (more steps are coming). Th
   .venv\Scripts\python -I chargen\tools\comfy.py run --map chargen\workflows\qwen-masked-edit.map.json --out chargen\work\<char> --set image=<picture> --set mask=<mask> --set prompt="..."
   ```
 - Muse's run (`work/gal999/`): clean front hair, ears, irises, lashes, brows, mouth, nose, and the bow with bell as `headwear`. Back hair is painted in behind the head, but blotchy. No `face` and no `eyewhite` layer came out, `topwear` is empty, and the red shirt went into the back hair. 8 layers are empty (full-size, alpha under 40).
+
+## The layer classifier
+
+`workflows/classifier.json` + `classifier.map.json` (Muse, 2026-12-09): the Qwen-Edit workflow with the `Qwen_Edit_Spine2D_Ver2` LoRA (strength 0.9, `strength` in the map) and a "classify into layers" prompt (`prompt`). One output, `sheet.png`: the character's parts in colored boxes. `tools/classify.py` turns it into arm layers (NEW_CHARACTER.md, "Arms").

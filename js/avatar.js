@@ -660,7 +660,12 @@ function headPose(out) {
 const BODY_BOTTOM = typeof model.bodyPivot === 'number' ? model.bodyPivot : model.yMax;
 const BODY_FEET = model.yMax, BODY_FADE = 900, FULL_BODY = BODY_BOTTOM < BODY_FEET;
 const BODY_Y = FULL_BODY && model.bodyY && typeof model.bodyY === 'object' ? model.bodyY : null, BODY_Y_NOFADE = !!(BODY_Y && BODY_Y.noFade);
-const LEG_SWAY = FULL_BODY ? (q.has('legSway') ? +q.get('legSway') : model.tune && typeof model.tune.legSway === 'number' ? model.tune.legSway : 0) : 0;
+// 腰のゆれは、全身のモデルだけ、パネルのスライダー（TUNE の最後）にする。ほかのモデルのパネル・書き出しは、前と同じ
+if (FULL_BODY) {
+  const t = { key: 'legSway', label: '腰のゆれ（全身のモデル）', min: 0, max: 2, def: 0, step: 0.05 };
+  if (model.tune && typeof model.tune.legSway === 'number') t.def = clamp(model.tune.legSway, t.min, t.max);
+  TUNE.push(t); tune.legSway = t.def;
+}
 const HIP_STATIC = typeof model.hipStatic === 'number' ? model.hipStatic : 1;
 const LEG_CURVE = typeof model.legCurve === 'number' ? model.legCurve : 1, HIP_LEAN = typeof model.hipLean === 'number' ? model.hipLean : 0.45;
 // ---- 体のひねり（tune.bodyTwist。0 で前と同じ）----
@@ -1610,7 +1615,8 @@ function stepPhys(dt, dv, dvy, roll, time) {
       if (s.twT === undefined) { s.twI = 0; s.twL = 0; s.twT = ev[0] + (ev[1] - ev[0]) * rnd(0); }
       s.twT -= dt;
       if (s.twT <= 0) {
-        s.w += tw.kick; s.w2 += tw.kick * 1.3;
+        const uk = typeof s.ug === 'number' ? s.ug : 1;   // 飾りごとのスライダー（使う人の好み）で、ぴくっの強さも変える。0 で止まる
+        s.w += tw.kick * uk; s.w2 += tw.kick * 1.3 * uk;
         if (++s.twL < (tw.n || 1)) s.twT = tw.gap || 0.13;
         else { s.twL = 0; s.twT = ev[0] + (ev[1] - ev[0]) * rnd(++s.twI); }
       }
@@ -3500,7 +3506,8 @@ function render(time, dt) {
     }
   }
   body.sway = lerp(swayT, body.sx, bm1);
-  if (LEG_SWAY > 0) {
+  const LEG_SWAY = FULL_BODY ? tune.legSway : 0;
+  if (LEG_SWAY > 0 || body.hip !== 0 || body.hv !== 0) {   // スライダーを 0 にしたときも、腰は ばねで まん中へ戻る
     // 腰のゆれ（全身のモデル）: マウス・顔の向きについていき、待機中は、ゆっくり左右へ（約 4.5 秒で 1 往復）。少し行きすぎてから戻るばね
     const hipT = LEG_SWAY * HIP_STATIC * (F.bodyX * 34 + Math.sin((F.yaw / 30) * tune.yawMax * DEG) * 70 + (idle ? Math.sin(time * 0.0014) * 16 * USER.body : 0));
     if (dt > 1e-5 && dt < 0.5) {

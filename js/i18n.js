@@ -194,6 +194,7 @@
     'かしげの上限(°)': 'Tilt limit (°)',
     '顔の奥行き': 'Face depth',
     '髪の揺れやすさ': 'Hair sway',
+    '腰のゆれ（全身のモデル）': 'Hip sway (full-body models)',
     '鼻と口の立体感': 'Nose and mouth depth',
     '上下の向きで、鼻と口を目と一緒に動かす': 'Up/down: move nose and mouth with the eyes',
     '横向きで、口の形を左右に崩さない': 'Sideways: keep the mouth shape symmetric',
@@ -408,6 +409,13 @@
     'アホ毛': 'Cowlick',
     'ヘッドホン': 'Headphones',
     'ファスナーの引き手': 'Zipper pull',
+    // chargen (st_build.py --ears flick)
+    '耳（画面左）': 'Ear (screen left)',
+    '耳（画面右）': 'Ear (screen right)',
+    '腕（画面左）': 'Arm (screen left)',
+    '腕（画面右）': 'Arm (screen right)',
+    '前腕（画面左）': 'Forearm (screen left)',
+    '前腕（画面右）': 'Forearm (screen right)',
 
     // remote.html
     'Keshin2D の合図': 'Keshin2D cues',

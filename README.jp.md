@@ -314,4 +314,4 @@ Python が入っていないか、古い版です。<https://www.python.org/down
 
 ## English
 
-The full English guide is in [README.en.md](README.en.md).
+The full English guide is in [README.md](README.md).

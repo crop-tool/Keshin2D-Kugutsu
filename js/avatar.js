@@ -470,7 +470,7 @@ const PIV = [1500, 1140];              // かしげの回転中心
 // えりの無い服にして、首が長く見えるときなどに、首の見える長さを詰める。首の絵の上のほうは、頭に 5 割ほど ついていく（下の端は、体のまま）
 const HEAD_DROP = q.has('headDrop') ? +q.get('headDrop') : +model.headDrop || 0;
 const pose = { sinY: 0, cosY: 1, sinP: 0, cosP: 1, sr: 0, cr: 1, ox: 0, oy: 0, down: 0, hsx: 1, hsy: 1 };
-const body = { breath: 0, sway: 0, roll: 0, act: 0, tw: 0, sh: 0, sv: 0, sx: null, rv: 0, rx: null, tv: 0, hb: 0, turn: 0, tnx: null, tnv: 0, shL: 0, shR: 0, shs: null };
+const body = { breath: 0, sway: 0, roll: 0, act: 0, tw: 0, sh: 0, sv: 0, sx: null, rv: 0, rx: null, tv: 0, hb: 0, turn: 0, tnx: null, tnv: 0, shL: 0, shR: 0, shs: null, hip: 0, hv: 0, by: 0, byv: 0 };
 const FACE_ROWS = model.curves.face, R0 = Math.max(...FACE_ROWS.R);
 const knots = (pts) => (y) => {         // なめらかな折れ線
   if (y <= pts[0][0]) return pts[0][1];
@@ -651,7 +651,18 @@ function headPose(out) {
   out[1] = PIV[1] + rx * pose.sr + ry * pose.cr + pose.oy;
 }
 // 体。下端（腰）を支点に、絵を歪ませず穏やかな剛体回転と呼吸の上下だけで自然に動かす
-const BODY_BOTTOM = model.yMax;
+// 以下、全身のモデル用（Keshin2D-Unlimited から。MIT）。書かなければ前と同じ:
+//   model.bodyPivot  体の支点の高さ（モデルの画素。省略で yMax = 前と同じ）。それより下（スカート・脚）は、BODY_FADE の幅で、なだらかに動かなくなる（足は床から離れない）
+//   model.tune.legSway  足元からの腰のゆれの強さ（0〜2。bodyPivot があるときだけ）。hipStatic（行き先の倍率）・legCurve（足首は踏んばり、膝から上で重心が乗る）・
+//                    hipLean（腰より上が、同じ向きへ傾く強さ。省略 0.45）
+//   model.bodyY      体の上下 {up, down, pitchScale, lrDip, lrRef, shakeDip, nodKick, breath, f, d, noFade}（bodyPivot があるときだけ）。
+//                    上を向くと浮き、下を向くと沈む。左右へ振ると途中で沈む。待機中は呼吸でふわっと上下する。noFade: 腰より下まで一緒に上下する
+const BODY_BOTTOM = typeof model.bodyPivot === 'number' ? model.bodyPivot : model.yMax;
+const BODY_FEET = model.yMax, BODY_FADE = 900, FULL_BODY = BODY_BOTTOM < BODY_FEET;
+const BODY_Y = FULL_BODY && model.bodyY && typeof model.bodyY === 'object' ? model.bodyY : null, BODY_Y_NOFADE = !!(BODY_Y && BODY_Y.noFade);
+const LEG_SWAY = FULL_BODY ? (q.has('legSway') ? +q.get('legSway') : model.tune && typeof model.tune.legSway === 'number' ? model.tune.legSway : 0) : 0;
+const HIP_STATIC = typeof model.hipStatic === 'number' ? model.hipStatic : 1;
+const LEG_CURVE = typeof model.legCurve === 'number' ? model.legCurve : 1, HIP_LEAN = typeof model.hipLean === 'number' ? model.hipLean : 0.45;
 // ---- 体のひねり（tune.bodyTwist。0 で前と同じ）----
 // 体を、首を通る たての軸のまわりに、少し回す（body.turn。ラジアン。＋ で、画面の右を向く）。絵を 斜めにずらすのではなく、
 // 体の前の面を「丸い胴」と見て、点ごとに奥行き z を決めて、回す:
@@ -685,6 +696,24 @@ let bodyPz = 1;   // いま計算した点の、遠近の倍率（体に付く�
 const SHO = Object.assign({ x0: 330, x1: 700, y0: 1600, y1: 2200, hop: 0.3, nod: 0.5, roll: 0.8, r: 550, f: 2.4, d: 1, lag: 6, tilt: 0.3, max: 4, breath: 1.2 }, model.shoulder || {});
 for (const k of Object.keys(SHO)) if (q.has('sho_' + k)) SHO[k] = +q.get('sho_' + k);   // 確認用: URL の sho_tilt=… などで、書き出さずに試す
 function bodyT(x, y, out, dz = 0, zk = 1) {
+  if (!FULL_BODY) { bodyT0(x, y, out, dz, zk); return; }
+  if (y > BODY_BOTTOM) {   // 支点より下: 支点の高さの動きを、下へ行くほど弱める
+    bodyT0(x, BODY_BOTTOM, out, dz, zk);
+    const w = clamp(1 - (y - BODY_BOTTOM) / BODY_FADE, 0, 1), s = w * w * (3 - 2 * w);
+    out[0] = x + (out[0] - x) * s; out[1] = y + (out[1] - BODY_BOTTOM) * s;
+  } else bodyT0(x, y, out, dz, zk);
+  if (body.hip) {
+    // 足の裏を支点に、腰が body.hip だけ横へ寄る。脚は傾き（足元 0 → 腰 1）、腰より上は、同じだけ寄って、少し同じ向きへ傾く
+    const L = BODY_FEET - BODY_BOTTOM, w0 = clamp((BODY_FEET - y) / L, 0, 1), w = LEG_CURVE === 1 ? w0 : Math.pow(w0, LEG_CURVE);
+    out[0] += body.hip * w + (y < BODY_BOTTOM ? (BODY_BOTTOM - y) * (body.hip / L) * HIP_LEAN : 0);
+    out[1] += body.hip * body.hip / (2 * L) * w;   // 傾くと、腰がわずかに下がる
+  }
+  if (body.by) {
+    if (BODY_Y_NOFADE) out[1] += body.by;
+    else out[1] += body.by * (y <= BODY_BOTTOM ? 1 : sstep(0, 1, clamp(1 - (y - BODY_BOTTOM) / BODY_FADE, 0, 1)));
+  }
+}
+function bodyT0(x, y, out, dz, zk) {
   bodyPz = 1;
   const x0 = x, y0 = y;
   if (body.turn) {
@@ -1352,7 +1381,20 @@ const PHYS_DEF = {
   // （止まりやすさの比 ζ = c / (2√k) ≈ 0.35）。grav は小さく（かしげても、少し倒れるだけ）。
   // 前の値（k 150・c 5・先の行きすぎ 1.6、先のばねは布と同じ式）は、先だけが最大 ±29°で、1 秒たっても ±14°で揺れ続け（根元は ±7〜12°）、薄い紙がぺらぺら動くように見えた
   sprout: { k: 90, c: 6.6, gain: 1.3, grav: 0.15, tip: 1.25, squash: 2.5, pulse: 0, max: 0.32 },
+  // 以下 2 つは Keshin2D-Unlimited（MIT）から移した物（書かなければ使わない）。
+  // 'skirt' 腰から下がる、広いスカート。腰の真下へ垂れ、本体は長さを保つ弧で振れ、すそは少し遅れて波打ち、振れていく側の外ふちが、空気でふわっと浮く。
+  //   rippleMul・phaseOffset（すその波の大きさ・位相）・flareMul（すその横への広がり）・vdown（体が沈むときも、すそが広がる）
+  skirt: { k: 36, c: 4.6, gain: 1.6, grav: 0, tip: 1.3, squash: 0, pulse: 0, max: 0.35 },
+  // 'arm' 肩から下がる腕。肩（支点）のまわりに、長さを保って回る。肘から先ほど少し遅れてしなる。
+  //   inMax（胴の側へ振れる上限。省略で max の 0.42 倍）・side（-1 画面の左の腕 / 1 右。省略で支点の位置から）・
+  //   turn（体の向きで、止まる向きをずらす量）・liftY（体が沈むと、腕が外へ浮く）。前腕は parent で上腕に乗せ、at で肘の位置を書く
+  arm: { k: 55, c: 6.4, gain: 1, grav: 0.35, tip: 1.2, squash: 0, pulse: 0, max: 0.095 },
 };
+// ほかに、どの型でも書ける物（Unlimited から。書かなければ前と同じ）:
+//   at [x, y]       支点を、モデルの座標で書く（関節で分けたレイヤーの、肘など）。len を書かなければ、絵の下の端まで
+//   anchorY・lenPx  支点の高さ・長さを、モデルの画素で書く（スカートから分けたペチコートを、同じ腰の支点・同じ長さで振る）
+//   k2・c2          先（phi2）のばねの速さ・止まりやすさの倍率（省略: sprout 1.8・1.3、ほか 0.55・0.45）
+//   flow            頭（体）が横へ動く速さで、先が後ろへたなびく / bendPow（sprout）根元は動かさず、先ほど大きくしなる
 // 揺れ物の付き方を「固い板」にする（spec.frame。書かなければ前と同じ attach の動き）: 付いている点（frame.anchor。省略で支点）の動きだけを、
 // 揺れ物の全体に一次の変換として掛ける（makeFrame）。点ごとに頭の面へ沿わせないので、硬い物（ヘッドホン・アンテナ・ピアス）の形が曲がらない。
 // 振り子の spec.stiff: true は、弧に曲げず、まっすぐのまま振れる（鎖・ピアス）
@@ -1369,6 +1411,12 @@ for (const spec of model.physics || []) {
   const pv = spec.pivot || [0.5, 0];
   s.px = base.x + pv[0] * base.w; s.py = base.y + pv[1] * base.h;
   s.len = Math.max(8, (typeof spec.len === 'number' ? spec.len : 1 - pv[1]) * base.h);   // 支点から先（下）の長さ
+  if (typeof spec.anchorY === 'number') s.py = spec.anchorY;
+  if (typeof spec.lenPx === 'number') s.len = Math.max(8, spec.lenPx);
+  if (Array.isArray(spec.at)) {
+    s.px = +spec.at[0]; s.py = +spec.at[1];
+    if (typeof spec.len !== 'number') s.len = Math.max(8, base.y + base.h - s.py);
+  }
   s.up = Math.max(8, s.py - base.y);                                                    // 支点から上の高さ（jelly）
   s.hw = Math.max(8, base.w / 2);
   s.rad = Math.max(s.up, 0.9 * Math.max(s.px - base.x, base.x + base.w - s.px));           // 支点から、いちばん遠い所までの目安（sprout）
@@ -1383,6 +1431,32 @@ function physShift(s, x, y, out) {
   if (s.type === 'rigid') {   // 固い物: 支点のまわりに回るだけ（曲げない・伸ばさない）
     const c = Math.cos(s.phi), sn = Math.sin(s.phi), dx = x - s.px, dy = y - s.py;
     out[0] = s.px + dx * c - dy * sn; out[1] = s.py + dx * sn + dy * c + (s.bob ? s.by * s.bob : 0);
+    return;
+  }
+  if (s.type === 'arm') {
+    const side = s.side || (s.px < HX ? -1 : 1), inM = typeof s.inMax === 'number' ? s.inMax : s.max * 0.42;
+    // 正の角は、支点より下を画面の左へ回す。画面の左の腕（side −1）は、正が外、負が内。内へも外へも、やわらかく頭打ちにする
+    const soft = (a, outM, inMM) => (a * side > 0 ? side * inMM * Math.tanh((a * side) / inMM) : -side * outM * Math.tanh((-a * side) / outM));
+    const dx = x - s.px, dy = y - s.py, t = clamp(dy / s.len, 0, 1);
+    const aR = soft(s.phi, s.max, inM), aT = soft(s.phi2, s.max * 1.25, inM * 1.15);
+    const a = aR + (aT - aR) * Math.pow(t, 1.5), c = Math.cos(a), sn = Math.sin(a);
+    out[0] = s.px + dx * c - dy * sn; out[1] = s.py + dx * sn + dy * c;
+    return;
+  }
+  if (s.type === 'skirt') {
+    const t = clamp((y - s.py) / s.len, 0, 1), u = clamp((x - s.px) / s.hw, -1, 1), d = Math.max(0, y - s.py);
+    const frillW = sstep(0.45, 1.0, t), energy = Math.min(1, Math.abs(s.w2) * 0.5 + Math.abs(s.phi2) * 2.5);
+    const ripple = frillW * 0.04 * (typeof s.rippleMul === 'number' ? s.rippleMul : 1) * Math.sin(u * 4.2 - (s.phase || 0) + (s.phaseOffset || 0)) * energy;   // すその波打ち
+    const aMid = s.phi * Math.pow(t, 1.15), aTip = (s.phi2 - s.phi) * Math.pow(t, 2.3) + ripple;
+    const aU = aMid + aTip * (1 + 0.16 * u * u - 0.10 * u * Math.tanh(s.w2 * 1.5));
+    const angX = 0.52 * aMid + 0.38 * (aU - aMid), angY = 0.55 * aMid + 0.35 * (aU - aMid);
+    const arcX = d * Math.sin(angX), arcY = -d * (1 - Math.cos(angY));                       // 長さを保つ弧（横へ振れると、少し持ち上がる）
+    const lead = u * angX, outerW = 0.35 + 0.65 * u * u;                                     // 振れていく側の外ふちが浮く
+    const tiltY = -s.hw * (0.12 * lead + 0.07 * Math.abs(lead)) * Math.pow(t, 1.4) * outerW;
+    const air = clamp(s.lift || 0, 0, 0.22);                                                 // 空気で、すそが外へ広がり、わずかに浮く
+    const flareX = ((x - s.px) * (0.14 * air * Math.pow(t, 1.5)) + s.hw * (0.035 * Math.abs(angX) * u * Math.pow(t, 1.6))) * (typeof s.flareMul === 'number' ? s.flareMul : 1);
+    const flareY = -s.len * (0.040 * air * Math.pow(t, 1.4)) * outerW;
+    out[0] = x + arcX + flareX; out[1] = y + arcY + Math.min(0, tiltY) + Math.max(0, tiltY) * 0.4 + flareY;
     return;
   }
   if (s.type === 'pendulum') {
@@ -1403,7 +1477,7 @@ function physShift(s, x, y, out) {
     // （毛の道すじは、輪をひと回りしているので、高さは「根元からの遠さ」にならない）。距離で決めれば、輪はほぼ同じ角度で回り、形を保つ。
     // by（上下のはずみ）: 伸びたぶん細く、縮んだぶん太くする（厚みのある物に見せる）
     const dx = x - s.px, dy = y - s.py, q = 0.07 * Math.tanh(s.by * s.squash / 0.07);   // 伸び縮みは、7% で頭打ち（ゴムのように伸ばさない）
-    const a = s.phi + (s.phi2 - s.phi) * Math.min(Math.hypot(dx, dy) / s.rad, 1), ca = Math.cos(a), sa = Math.sin(a);
+    const rr = Math.min(Math.hypot(dx, dy) / s.rad, 1), a = s.phi + (s.phi2 - s.phi) * (s.bendPow ? Math.pow(rr, s.bendPow) : rr), ca = Math.cos(a), sa = Math.sin(a);
     const X = dx * (1 - 0.5 * q), Y = dy * (1 + q);
     out[0] = s.px + X * ca - Y * sa; out[1] = s.py + X * sa + Y * ca;
     return;
@@ -1432,7 +1506,7 @@ const tmpP = [0, 0];
 function physPart(L, s) {
   const chain = [s];
   for (let p = PHYS_BY_ID[s.parent]; p && chain.length < 4; p = PHYS_BY_ID[p.parent]) chain.push(p);
-  const att = s.attach || 'hat';
+  const att = s.attach || 'hat', rootS = chain[chain.length - 1];
   // 固い板（spec.frame）: いちばん根元の揺れ物（親をたどった先）の frame を使う。鎖は、アンテナの板に乗る
   let fo = null;
   for (const c of chain) if (c.frame) fo = c;
@@ -1442,7 +1516,7 @@ function physPart(L, s) {
   // 飾りは、髪の面に寝ているので、奥へ向くと幅が縮むが、そこから下がっている真珠は、丸いまま）
   const hang = !!(s.hang && fr);
   return {
-    cell: s.cell || (s.type === 'pendulum' || s.type === 'sprout' ? 14 : s.type === 'cloth' ? 24 : 40), phys: s,
+    cell: s.cell || (s.type === 'pendulum' || s.type === 'sprout' ? 14 : s.type === 'cloth' ? 24 : s.type === 'skirt' || s.type === 'arm' ? 28 : 40), phys: s,
     deform: (x, y, out) => {
       if (hang) {
         physShift(s, x, y, tmpP);
@@ -1458,6 +1532,14 @@ function physPart(L, s) {
       for (const c of chain) physShift(c, tmpP[0], tmpP[1], tmpP);
       const sx = tmpP[0], sy = tmpP[1];
       if (fr) fr.apply(sx, sy, out);
+      else if (att === 'body' && rootS.type === 'skirt') {
+        // スカート（と、それに乗った物）は、腰の真下へ垂らす: 腰の継ぎ目（t 0〜0.14）だけ体の動きに合わせ、そこから下は、腰の高さでの動きを平行に写す
+        // （体の動きは、腰から下を足元へ向けて弱めるので、そのまま掛けると、すそが足首の側へ引っ張られて、斜めの板に見える）
+        bodyT(sx, sy, out, s.z || 0); const bx = out[0], by = out[1];
+        bodyT(sx, rootS.py, out, s.z || 0); const wx = out[0], wy = out[1] + (sy - rootS.py);
+        const gw = sstep(0, 0.14, (y - rootS.py) / rootS.len);
+        out[0] = lerp(bx, wx, gw); out[1] = lerp(by, wy, gw);
+      }
       else if (att === 'body' && s.solid) {   // 固い物: 支点の動きと、体の傾き・遠近だけを写す（形は変えない）
         const ax = s.solid === 'each' ? L.x + L.w / 2 : s.px, ay = s.solid === 'each' ? L.y + L.h / 2 : s.py;
         bodyT(ax, ay, out, s.z || 0);
@@ -1475,24 +1557,53 @@ let bodyVX = 0, lastBodyX = null, bodyVY = 0, lastBodyY = null;
 function stepPhys(dt, dv, dvy, roll, time) {
   if (!PHYS.length) return;
   // 体に付く揺れ物を動かす力: 体の左右の動き + 体のひねり（胸の面が、横へ動く）。上下は、呼吸 + 生きている感の 跳ねる・沈む
-  const bx = body.sway + (body.turn ? 0.6 * BTW.zc * Math.sin(body.turn) : 0), bvx = lastBodyX === null ? 0 : (bx - lastBodyX) / dt;
+  const bx = body.sway + (body.turn ? 0.6 * BTW.zc * Math.sin(body.turn) : 0) + body.hip * 1.4, bvx = lastBodyX === null ? 0 : (bx - lastBodyX) / dt;
   lastBodyX = bx;
   const dvB = bvx - bodyVX; bodyVX = bvx;
-  const byy = -body.breath * 7 - (body.life || 0), bvy = lastBodyY === null ? 0 : (byy - lastBodyY) / dt;
+  const byy = -body.breath * 7 - (body.life || 0) + body.by, bvy = lastBodyY === null ? 0 : (byy - lastBodyY) / dt;
   lastBodyY = byy;
   const dvyB = bvy - bodyVY; bodyVY = bvy;
   physPulse = idle ? Math.sin(time * 0.0023) : 0;
   const steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
   for (const s of PHYS) {
-    if (forcedPhys !== null || forcedSway !== null) { s.phi = s.phi2 = forcedPhys !== null ? forcedPhys : forcedSway; s.by = forcedPhysBy; continue; }
+    if (forcedPhys !== null || forcedSway !== null) {
+      s.phi = s.phi2 = forcedPhys !== null ? forcedPhys : forcedSway; s.by = forcedPhysBy;
+      if (s.type === 'skirt') { s.lift = Math.min(0.18, Math.abs(s.phi) * 0.4); s.phase = 0; }
+      continue;
+    }
+    if (s.type === 'skirt') {
+      // 重みのある 2 段のばね（本体 phi・すそ phi2）。腰が横へ動くと、空気の抵抗で、すそが後ろへたなびく（flow）
+      const sg = s.gain * USER.sway * s.ug, ex = s.expr ? (s.expr[exprName] || 0) * DEG : 0;
+      const flow = clamp(-bvx * 0.00038 * sg, -0.14, 0.14);
+      const rest = 0.006 * Math.sin(time * 0.0013 + s.seed) * (idle ? 1 : 0) + ex;
+      s.w -= (dvB * sg) / 480;
+      for (let i = 0; i < steps; i++) {
+        s.w += (-s.k * (s.phi - (rest + flow * 0.55)) - s.c * s.w) * h;
+        s.phi += s.w * h;
+        const tg2 = rest + (s.phi - rest) * s.tip + flow * 0.65;
+        s.w2 += (-s.k * 0.55 * (s.phi2 - tg2) - s.c * 0.78 * s.w2) * h;
+        s.phi2 += s.w2 * h;
+      }
+      s.phi = clamp(s.phi, ex - s.max, ex + s.max);
+      s.phi2 = clamp(s.phi2, ex - s.max * 1.35, ex + s.max * 1.35);
+      // 空気の浮き（上がるのは速く、落ちるのは、ゆっくり）と、すその波の位相
+      const v2 = s.w2 * s.w2 * 0.16 + s.phi2 * s.phi2 * 1.4 + Math.max(0, Math.abs(bvx) - 35) * 0.00022 + (s.vdown ? Math.max(0, bvy - 20) * 0.00055 * s.vdown : 0);
+      const liftT = clamp(v2 * Math.min(sg, 2.2), 0, 0.22);
+      s.lift = (s.lift || 0) + (liftT - (s.lift || 0)) * (1 - Math.exp(-dt * (liftT > (s.lift || 0) ? 10.0 : 3.2)));
+      s.phase = (s.phase || 0) + dt * (2.6 + Math.min(4.0, Math.abs(s.w2) * 3.0));
+      continue;
+    }
     const onBody = s.attach === 'body';
     const a = onBody ? dvB : dv, ay = onBody ? dvyB : dvy;
     // 振り子は、頭（体）の傾きと同じ向きに振ると真下へ垂れる（headPose・bodyT は、roll が正で時計回り）。
     // 前は、振り子も布と同じ −roll で、傾きの 2 倍、横へ倒れていた（鎖・ピアスなど）。布の向きは、目で合わせてあるので変えない
     // 上へ伸びる毛（sprout）も、振り子と同じ向き（傾けた側へ、先が少し倒れる）
     const ex = s.expr ? (s.expr[exprName] || 0) * DEG : 0;   // 表情ごとの向き（spec.expr）
-    const rest = -(onBody ? body.roll : roll) * s.grav * (s.type === 'pendulum' || s.type === 'sprout' ? -1 : 1) + 0.004 * Math.sin(time * 0.0013 + s.seed) * (idle ? 1 : 0) + ex;
+    let rest = -(onBody ? body.roll : roll) * s.grav * (s.type === 'pendulum' || s.type === 'sprout' ? -1 : 1) + 0.004 * Math.sin(time * 0.0013 + s.seed) * (idle ? 1 : 0) + ex;
+    if (s.turn) rest += s.turn * body.tw;   // spec.turn: 体の向きに合わせて、止まる向きをずらす（腕）
+    if (s.liftY && onBody) rest += -(s.side || (s.px < HX ? -1 : 1)) * clamp(bvy * 0.00028 * s.liftY, -0.07, 0.07);   // spec.liftY: 体が沈むと、腕が外へ浮く
     const sg = s.gain * USER.sway * s.ug;   // 大きさ = キャラの初期値 × 使う人の好み（全体 × 飾りごと）
+    const flow = s.flow ? clamp(-(onBody ? bodyVX : headVX) * 0.00022 * s.flow * sg, -0.10, 0.10) : 0;   // spec.flow: 横へ動く速さで、先が後ろへたなびく
     s.w -= (a * sg) / 550;
     if (s.twitch && idle) {   // ときどきの「ぴくっ」（spec.twitch）。間は、揺れ物ごとに決まった並び（撮り直しても同じ）
       const tw = s.twitch, ev = tw.every || [4, 9], rnd = (i) => { const v = Math.sin((s.seed + 1) * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -1506,17 +1617,19 @@ function stepPhys(dt, dv, dvy, roll, time) {
     }
     s.wy -= (ay * sg) / 1100 + (Math.abs(a) * sg) / 9000;      // 横に動いたときも、少し縦に弾む
     const sprout = s.type === 'sprout';
+    // 先のばねの速さ・止まりやすさ（spec.k2・spec.c2。書かなければ前と同じ）
+    const k2 = typeof s.k2 === 'number' ? s.k2 : sprout ? 1.8 : 0.55, c2 = typeof s.c2 === 'number' ? s.c2 : sprout ? 1.3 : 0.45;
     for (let i = 0; i < steps; i++) {
-      s.w += (-s.k * (s.phi - rest) - s.c * s.w) * h;
+      s.w += (-s.k * (s.phi - rest - flow * 0.4) - s.c * s.w) * h;
       s.phi += s.w * h;
       if (sprout) {
         // 上へ伸びる毛: 先は、根元のすぐあとを追い、行きすぎは小さく、根元と同じくらい早く止まる（ばねを固く、止まりやすく）。
         // 上下のはずみも、1 回で止める。布と同じ式（下）では、先と、上下のはずみだけが、長く揺れ続けた
-        s.w2 += (-s.k * 1.8 * (s.phi2 - (rest + (s.phi - rest) * s.tip)) - s.c * 1.3 * s.w2) * h;
+        s.w2 += (-s.k * k2 * (s.phi2 - (rest + (s.phi - rest) * s.tip + flow)) - s.c * c2 * s.w2) * h;
         s.phi2 += s.w2 * h;
         s.wy += (-s.k * 1.3 * s.by - s.c * 1.2 * s.wy) * h;
       } else {
-        s.w2 += (-s.k * 0.55 * (s.phi2 - (rest + (s.phi - rest) * s.tip)) - s.c * 0.45 * s.w2) * h;
+        s.w2 += (-s.k * k2 * (s.phi2 - (rest + (s.phi - rest) * s.tip)) - s.c * c2 * s.w2) * h;
         s.phi2 += s.w2 * h;
         // 上下の はずみ。bob のある固い物は、1 回だけ小さく弾んで止まる（止まりやすさの比 0.6）。布・ゼリーは、前と同じ
         s.wy += (-s.k * 1.3 * s.by - (s.bob ? 1.2 * Math.sqrt(1.3 * s.k) : s.c * 0.5) * s.wy) * h;
@@ -1793,9 +1906,43 @@ function eyeFollowPart(sel) {
     out[0] = lerp(oa[0], ob[0], w); out[1] = lerp(oa[1], ob[1], w);
   } };
 }
+// 脚の屈伸（model.legIK。書かなければ前と同じ。Keshin2D-Unlimited から）。全身のモデル（bodyPivot）で、太もも・ひざ下を別のレイヤーにしたとき。
+// 股関節は体と一緒に動き（腰のゆれ・上下）、足首から下（靴）は床に止めたまま。体が沈むと、ひざが下がって少し外へ逃げ、太もも・ひざ下が縮む。
+// 太ももの下の端と、ひざ下の上の端は、同じ点（ひざ）を通るので、関節がずれない。座標はモデルの座標
+//   {"L": {"thigh": 名前, "shin": 名前, "hip": [x, y], "knee": [x, y], "ankle": [x, y], "bendDir": -1}, "R": {...}, "outK": 0.45, "kneeSquash": 0.55}
+const LEG_IK = FULL_BODY && model.legIK && typeof model.legIK === 'object' ? model.legIK : null, LEG_PART = {};
+if (LEG_IK) for (const sd of ['L', 'R']) {
+  const g = LEG_IK[sd];
+  if (g && g.thigh && g.shin && g.hip && g.knee && g.ankle) { const st = { g, stamp: -1, dH: [0, 0], dK: [0, 0] }; LEG_PART[g.thigh] = { st, kind: 'thigh' }; LEG_PART[g.shin] = { st, kind: 'shin' }; }
+}
+function legUpdate(st) {
+  if (st.stamp === frameT) return;
+  st.stamp = frameT;
+  const g = st.g, o = [0, 0];
+  bodyT(g.hip[0], g.hip[1], o);   // 腰のゆれ（body.hip）は、ここで受け取る
+  const dHx = o[0] - g.hip[0], dHy = o[1] - g.hip[1] + (BODY_Y_NOFADE ? 0 : body.by);   // 上下（body.by）は、股関節にそのまま（二重に足さない）
+  const kr = (g.ankle[1] - g.knee[1]) / Math.max(1, g.ankle[1] - g.hip[1]);
+  const dip = Math.max(0, dHy), sq = typeof LEG_IK.kneeSquash === 'number' ? LEG_IK.kneeSquash : 0.55, outK = typeof LEG_IK.outK === 'number' ? LEG_IK.outK : 0.45;
+  st.dH[0] = dHx; st.dH[1] = dHy;
+  st.dK[0] = dHx * kr + (g.bendDir || 0) * Math.sqrt(dip) * outK * 2.2; st.dK[1] = dHy * (1 - sq);
+}
+function legPart(L, info) {
+  const st = info.st, g = st.g;
+  return { cell: 24, deform: (x, y, out) => {
+    legUpdate(st);
+    if (info.kind === 'thigh') {
+      const t = clamp((y - g.hip[1]) / (g.knee[1] - g.hip[1]), 0, 1);
+      out[0] = x + lerp(st.dH[0], st.dK[0], t); out[1] = y + lerp(st.dH[1], st.dK[1], t);
+    } else {
+      const sN = clamp((g.ankle[1] - y) / (g.ankle[1] - g.knee[1]), 0, 1), w = sN * sN * (3 - 2 * sN);   // 足首（0）から、ひざ（1）へ。足首から下は動かさない
+      out[0] = x + st.dK[0] * w; out[1] = y + st.dK[1] * w;
+    }
+  } };
+}
 function classify(L) {
   const n = L.name, path = L.path;
   if (PHYS_BY_LAYER[n]) return physPart(L, PHYS_BY_LAYER[n]);
+  if (LEG_PART[n]) return legPart(L, LEG_PART[n]);
   // model.json の eyeAttach（レイヤーの名前の一覧。書かなければ、無し = 前と同じ）: 肌の絵から分けた、目のすぐ下の印（ほほの斜線・点）。
   // 肌の絵に入れたままだと、下を向くと、目が印の上へ滑って隠れ、上を向くと、印が口の横まで取り残される。顔の輪郭の内側だけに描く
   if ((model.eyeAttach || []).includes(n)) return eyeFollowPart(FACE);
@@ -3353,6 +3500,27 @@ function render(time, dt) {
     }
   }
   body.sway = lerp(swayT, body.sx, bm1);
+  if (LEG_SWAY > 0) {
+    // 腰のゆれ（全身のモデル）: マウス・顔の向きについていき、待機中は、ゆっくり左右へ（約 4.5 秒で 1 往復）。少し行きすぎてから戻るばね
+    const hipT = LEG_SWAY * HIP_STATIC * (F.bodyX * 34 + Math.sin((F.yaw / 30) * tune.yawMax * DEG) * 70 + (idle ? Math.sin(time * 0.0014) * 16 * USER.body : 0));
+    if (dt > 1e-5 && dt < 0.5) {
+      const om = TAU * 1.1, d = 0.45, nS = Math.max(1, Math.ceil(dt / 0.008)), hS = dt / nS;
+      for (let i = 0; i < nS; i++) { body.hv += (om * om * (hipT - body.hip) - 2 * d * om * body.hv) * hS; body.hip += body.hv * hS; }
+    } else { body.hip = hipT; body.hv = 0; }
+  }
+  if (BODY_Y) {
+    // 体の上下（全身のモデル）: 上を向くと浮き、下を向くと沈む。左右へ振ると、途中で少し沈む（U 字）。待機中は、呼吸に合わせて、ふわっと上下する
+    const pN = clamp(F.pitch / (BODY_Y.pitchScale || 25), -1, 1), pY = pN >= 0 ? -pN * (BODY_Y.up || 0) : -pN * (BODY_Y.down || 0);
+    const yv = body.lyaw === undefined || dt <= 1e-5 ? 0 : (F.yaw - body.lyaw) / dt, pv = body.lpitch === undefined || dt <= 1e-5 ? 0 : (F.pitch - body.lpitch) / dt;
+    body.lyaw = F.yaw; body.lpitch = F.pitch;
+    const dip = (BODY_Y.lrDip || 0) * Math.min(1, Math.abs(body.hv) / (BODY_Y.lrRef || 260)), brY = idle ? -(body.breath - 0.5) * (BODY_Y.breath || 0) * 2 : 0;
+    const shake = BODY_Y.shakeDip ? BODY_Y.shakeDip * Math.min(1, Math.abs(yv) / 70) : 0, nod = BODY_Y.nodKick ? BODY_Y.nodKick * clamp(-pv / 70, -1, 1.3) : 0;
+    const byT = (pY + Math.max(dip, shake) + nod + brY) * USER.body;
+    if (dt > 1e-5 && dt < 0.5) {
+      const om = TAU * (BODY_Y.f || 1.65), d = typeof BODY_Y.d === 'number' ? BODY_Y.d : 0.62, nS = Math.max(1, Math.ceil(dt / 0.008)), hS = dt / nS;
+      for (let i = 0; i < nS; i++) { body.byv += (om * om * (byT - body.by) - 2 * d * om * body.byv) * hS; body.by += body.byv * hS; }
+    } else { body.by = byT; body.byv = 0; }
+  }
   body.roll = lerp(rollT, body.rx, bm1);
   // 体のひねり: 顔の左右の向きに、少し遅れてついていく（tune.bodyTwist が − なら、逆へ）。ばねで、1 回だけ小さく行きすぎる
   const tnT = tune.bodyTwist ? (F.yaw / 30) * tune.yawMax * DEG * tune.bodyTwist : 0;
@@ -5209,15 +5377,27 @@ function tqStep(key, dt, lo, hi) {
   cur[key] = x; tq.v[key] = v;
 }
 // ---- メインループ ----------------------------------------------------------
+// model.headSpring（書かなければ前と同じ。Keshin2D-Unlimited から）: {"f": 速さ(Hz), "d": 止まりやすさ（0.86 以上）}。マウスとデモのときだけ、
+// 頭の向き（yaw・pitch・roll）を、2 次のばねで追わせる（動き出しが 0 からなめらかに速くなり、視線が先に動いて、頭が重さをもって追いかける）。
+// 「振り向きのため」（tune.turnQ）が効いている向きは、そちらを使う
+const HEAD_SPRING = model.headSpring && typeof model.headSpring.f === 'number' ? model.headSpring : null, HEAD_V = { yaw: 0, pitch: 0, roll: 0 };
 function step(time, dt) {
   updateTargets(time);
   const tqOn = tune.turnQ > 0 && mode === 'mouse' && dt > 1e-5;
   if (tqOn) tq.arc += (-TQ.arc * tune.turnQ * sstep(TQ.v0, TQ.v1, Math.abs(tq.v.yaw)) - tq.arc) * (1 - Math.exp(-dt / TQ.tau));
   else { tq.v.yaw = tq.v.pitch = tq.v.roll = 0; tq.arc = 0; }
+  const hs = HEAD_SPRING && (mode === 'mouse' || mode === 'demo') && dt > 0 && dt < 0.5;
   for (const p of PARAMS) {
     if (GAZE_SPRING[p.key]) gazeStep(GAZE_SPRING[p.key], p.key, dt);
     else if (tqOn && tq.v[p.key] !== undefined) tqStep(p.key, dt, p.min, p.max);
-    else cur[p.key] += (target[p.key] - cur[p.key]) * (1 - Math.exp(-dt * p.k));
+    else if (hs && p.key in HEAD_V) {
+      const om = TAU * HEAD_SPRING.f, d = typeof HEAD_SPRING.d === 'number' ? HEAD_SPRING.d : 0.9, n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+      for (let i = 0; i < n; i++) { HEAD_V[p.key] += (om * om * (target[p.key] - cur[p.key]) - 2 * d * om * HEAD_V[p.key]) * h; cur[p.key] += HEAD_V[p.key] * h; }
+    }
+    else {
+      cur[p.key] += (target[p.key] - cur[p.key]) * (1 - Math.exp(-dt * p.k));
+      if (HEAD_SPRING && p.key in HEAD_V) HEAD_V[p.key] = 0;
+    }
     if (mode !== 'manual' && p.input && (!secManual || secManual.classList.contains('open'))) { p.input.value = cur[p.key]; p.show(); }   // 閉じている間は、スライダーを書き換えない
   }
   // 表情はなめらかに切り替える

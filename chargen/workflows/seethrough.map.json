@@ -1,0 +1,38 @@
+{
+  "workflow": "seethrough.json",
+  "url": "http://192.168.86.11:6900",
+  "timeout": 1800,
+  "images": { "image": [["1", "image"]] },
+  "values": {
+    "seed": [["4", "seed"]],
+    "depth_seed": [["5", "seed"]],
+    "steps": [["4", "num_inference_steps"]],
+    "resolution": [["4", "resolution"]],
+    "prefix": [["7", "filename_prefix"]]
+  },
+  "defaults": { "seed": -1, "prefix": "chargen_{out}_{run}" },
+  "outputs": [],
+  "seethrough_save": "7",
+  "layers": {
+    "7": {
+      "front hair": "03b_front_hair",
+      "back hair": "04_back_hair",
+      "face": "10_head",
+      "nose": "12_nose",
+      "mouth": "14_mouth",
+      "eyebrow-r": "13_brow_L",
+      "eyebrow-l": "13_brow_R",
+      "eyewhite-r": "20_eye_white_L",
+      "eyewhite-l": "20_eye_white_R",
+      "irides-r": "21_iris_L",
+      "irides-l": "21_iris_R",
+      "eyelash-r": "22_lash_L",
+      "eyelash-l": "22_lash_R",
+      "ears-r": "11_ears_L",
+      "ears-l": "11_ears_R",
+      "neck": "40_neck",
+      "topwear": "41_body",
+      "headwear": "x_headwear"
+    }
+  }
+}

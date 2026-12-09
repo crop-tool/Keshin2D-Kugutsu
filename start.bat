@@ -1,5 +1,5 @@
 @echo off
-rem Keshin2D: open the avatar viewer in the browser (Google Chrome if installed, otherwise the default browser).
+rem K-K: open the avatar viewer in the browser (Google Chrome if installed, otherwise the default browser).
 rem Usage: start.bat [--model NAME] [--port N]   (double-click opens the bundled model "kurage02")
 rem This file is ASCII only: cmd.exe misreads non-ASCII text in a .bat file.
 cd /d "%~dp0"

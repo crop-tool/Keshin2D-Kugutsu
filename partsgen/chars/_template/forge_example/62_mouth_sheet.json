@@ -1,0 +1,57 @@
+{
+ "_comment": "Example SDXL recipe (partsgen/FORGE.md): the 3x3 mouth sheet, one inpaint per frame, frame order as in partsgen/tools/codex/sheet_mouth.txt. null = the input unchanged. mask_ellipse is a fraction of the mouth crop (_ref_62.png): set it around this character's mouth. inpaint_full_res false = SDXL sees the whole crop (with true it drew tiny whole faces). Tested on Chiwa: right shapes, but glossy realistic lips; tune tags/negative for the character's mouth style.",
+ "recipe": "sheet",
+ "input": "mouth",
+ "grid": [
+  3,
+  3
+ ],
+ "descriptors": "close-up, mouth, lips, fair skin",
+ "descriptors_check": false,
+ "denoise": 0.75,
+ "alpha": "none",
+ "frames": [
+  null,
+  {
+   "tags": "open mouth, wide open mouth, speaking, tongue, upper teeth",
+   "negative": "closed mouth"
+  },
+  {
+   "tags": "open mouth, wide mouth, clenched teeth, upper teeth, lower teeth, grin",
+   "negative": "closed mouth"
+  },
+  {
+   "tags": "small round mouth, :o, pouting, puckered lips",
+   "negative": "teeth, wide mouth, smile"
+  },
+  {
+   "tags": "open mouth, medium open mouth, upper teeth, tongue",
+   "negative": "closed mouth"
+  },
+  {
+   "tags": "round open mouth, o mouth, :o, surprised",
+   "negative": "closed mouth, teeth"
+  },
+  {
+   "tags": "slightly open mouth, parted lips",
+   "negative": "closed mouth, wide open mouth"
+  },
+  {
+   "tags": "laughing, wide open mouth, :d, upper teeth, tongue, happy",
+   "negative": "closed mouth"
+  },
+  {
+   "tags": "closed mouth, frown, pout, downturned lips, annoyed",
+   "negative": "open mouth, smile"
+  }
+ ],
+ "style": "anime style, clean lineart, flat color",
+ "inpaint_full_res": false,
+ "mask_ellipse": [
+  0.25,
+  0.3,
+  0.75,
+  0.68
+ ],
+ "mask_blur": 12
+}

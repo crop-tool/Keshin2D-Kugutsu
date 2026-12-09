@@ -21,6 +21,7 @@
   hands_now.png … OK をもらった 今の手のシート（74_hands_f.png を 灰色の上に。実験 41 から、新しい形の 見本）
   hands_back.png・mic_ref.png … 82・80 のシートを 灰色の上に（実験 46。手の甲の 描き方・マイクの 色と柄の 見本。make_ref は 作らない = 手で 作った）
 画像生成は、作者の使用量を使う。走らせる前に、枚数と時間を伝えること。
+描かせる先は、既定で Codex。partsgen/forge.json か環境変数 KESHIN2D_IMAGEGEN=forge があれば、Forge（imagegen.py・partsgen/FORGE.md）。
 """
 import os
 import shutil
@@ -32,6 +33,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kenv  # noqa: E402
+import imagegen  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 JOBS = {"70": ("70_sleeve", "70"), "72": ("72_sleeve_b", "70"), "71": ("71_hands", "71"), "73": ("73_hands_b", "71"),
@@ -67,7 +69,8 @@ def draw_one(work, chardir, exe, n, res, timeout=480):
     out, pn = JOBS[n][:2]
     refs = JOBS[n][2] if len(JOBS[n]) > 2 else ("style", "hands")
     d = os.path.join(work, "_hands")
-    prompt = open(os.path.join(chardir, "prompts", "prompt_%s.txt" % pn), encoding="utf-8").read().replace("{OUT}", out)
+    src = os.path.join(chardir, "prompts", "prompt_%s.txt" % pn)
+    prompt = open(src, encoding="utf-8").read().replace("{OUT}", out)
     job = os.path.join(d, "_jobs", "j" + n)
     shutil.rmtree(job, ignore_errors=True); os.makedirs(job)
     args = []
@@ -75,12 +78,15 @@ def draw_one(work, chardir, exe, n, res, timeout=480):
         shutil.copy(os.path.join(d, name + ".png"), os.path.join(job, name + ".png")); args += ["-i", name + ".png"]
     open(os.path.join(job, "prompt.txt"), "w", encoding="utf-8", newline="\n").write(prompt)
     t0 = time.time(); note = ""
-    try:
-        with open(os.path.join(job, "out.txt"), "wb") as log:
-            subprocess.run([exe, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", job] + args + ["-"],
-                           input=prompt.encode("utf-8"), stdout=log, stderr=subprocess.STDOUT, cwd=job, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        note = "（%d 秒で打ち切り）" % timeout
+    if imagegen.backend_for(n, out) == "forge":
+        _, note = imagegen.forge_generate(job, out, list(refs), prompt, prompt_src=src, subs={"OUT": out}, job_id=n, chardir=chardir)
+    else:
+        try:
+            with open(os.path.join(job, "out.txt"), "wb") as log:
+                subprocess.run([exe, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", job] + args + ["-"],
+                               input=prompt.encode("utf-8"), stdout=log, stderr=subprocess.STDOUT, cwd=job, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            note = "（%d 秒で打ち切り）" % timeout
     got = os.path.join(job, out + ".png")
     if os.path.isfile(got):
         dst = os.path.join(d, out + ".png")
@@ -104,9 +110,11 @@ def main():
     chardir = os.path.join(os.path.dirname(HERE), "chars", char)
     if cmd == "ref":
         make_ref(work); return
-    exe = kenv.codex_exe()
-    if not exe:
-        sys.exit("Codex CLI が見つかりません。環境変数 CODEX_EXE に codex の実行ファイルを指定してください。")
+    exe = None
+    if not imagegen.configured() or imagegen.codex_needed([(n, JOBS[n][0]) for n in sys.argv[3:]]):
+        exe = kenv.codex_exe()
+        if not exe:
+            sys.exit("Codex CLI が見つかりません。環境変数 CODEX_EXE に codex の実行ファイルを指定してください。")
     ns = sys.argv[3:]
     res, th = {}, []
     for n in ns:

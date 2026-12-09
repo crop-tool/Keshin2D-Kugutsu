@@ -1,0 +1,15 @@
+{
+ "_comment": "Copy to partsgen/forge.json to draw with Forge instead of Codex. See partsgen/FORGE.md.",
+ "backend": "forge",
+ "engine": "sdxl",
+ "url": "http://127.0.0.1:7860",
+ "checkpoint": "novaFurryXL_ilV180A.safetensors",
+ "modules": ["SDXLLowerMemoryUse_v10.safetensors"],
+ "steps": 24,
+ "cfg_scale": 7,
+ "sampler": "DPM++ 2M",
+ "scheduler": "Karras",
+ "seed": -1,
+ "timeout": 300,
+ "jobs": {}
+}

@@ -1,0 +1,11 @@
+{
+ "_comment": "Example SDXL recipe (partsgen/FORGE.md): remove the hair from 00_base. Put the mask next to this file: same size as 00_base, white (or transparent) = repaint. Or use mask_poly with polygons in 00_base pixels.",
+ "recipe": "inpaint",
+ "input": "base",
+ "mask": "01_base_nohair_mask.png",
+ "tags": "bald, no hair, hairless, bald head, smooth round scalp, forehead, eyebrows, human ears, green background, simple background",
+ "negative": "hair, bangs, ahoge, hairclip, hair ornament, hairpin, hat, wig",
+ "denoise": 1.0,
+ "inpainting_fill": 0,
+ "alpha": "key"
+}

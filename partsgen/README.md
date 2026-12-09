@@ -13,6 +13,7 @@
 | `WORKFLOW.md` | 手順の全部（段階 0〜8、`char.json` の項目、章ごとの落とし穴） |
 | `KNOWHOW.md` | 品質の基準、確認のしかた、失敗と直し方 |
 | `UPSCALER.md` | 拡大に使う Real-ESRGAN の用意 |
+| `FORGE.md` | 絵を、Codex の代わりに、手元の PC の Forge（Stable Diffusion WebUI Forge）で描かせるときの用意と切り替え方（英語） |
 | `chars/kurage02/` | 手本のキャラの設定（`char.json`）と、画像生成への指示文（`prompts/`） |
 | `chars/chiwa/` | 絵 1 枚から、この手順で最後まで通して作ったキャラの、設定・指示文と、作った記録（`NOTES.md`。見たこと・測った数字・決めた値と理由・つまずいた所） |
 | `chars/_template/` | 新しいキャラの出発点 |
@@ -24,7 +25,7 @@
 | Python 3.10 以上 | 切り出し・書き出し | <https://www.python.org/downloads/>（3.10・3.12 で確かめた） |
 | Node.js 22 以上 | 確認の撮影（ヘッドレスのブラウザを動かす） | <https://nodejs.org/> |
 | Google Chrome か Microsoft Edge | 確認の撮影と、動かして見る画面 | 見つからなければ、環境変数 `AVATAR_CHROME` に実行ファイルを指定 |
-| Codex CLI（画像生成ができるもの） | 絵を描かせる | 下の「Codex CLI の用意」 |
+| Codex CLI（画像生成ができるもの） | 絵を描かせる | 下の「Codex CLI の用意」。代わりに、手元の PC の Forge で描かせることもできる（`FORGE.md`。設定したときだけ。質は、絵によって Codex に届かない） |
 | Real-ESRGAN（`realesrgan-ncnn-vulkan`） | 絵を 3 倍に拡大 | 下の「準備」のコマンドで、自動で取ってこられる（約 50MB）。Vulkan に対応した GPU が要る。くわしくは `UPSCALER.md` |
 | AI のコーディングエージェント | 作業を進めさせる | ファイルの読み書き・コマンドの実行・画像を見ることができるもの（Claude Code など） |
 
@@ -36,6 +37,7 @@
 - 道具は、`codex exec` に、絵と指示文を渡して「画像生成ツールで描いて、作業フォルダに保存して」と頼みます。**画像生成が使える Codex が要ります。**
 - 作った時点（2026 年 11 月）で動いたのは、**Windows の Codex アプリに同梱の `codex.exe`**（`%LOCALAPPDATA%\OpenAI\Codex\bin\<ハッシュ>\codex.exe`。道具が自動で探します）。npm で入れた版と `~/.local/bin` の版は、画像生成が動きませんでした（Codex の版によって変わりえます）。macOS・Linux で描けるかは、確かめていません。
 - 別の場所の Codex を使うときは、環境変数 `CODEX_EXE` に実行ファイルを指定します。
+- Codex の代わりに、手元の PC の Forge（Stable Diffusion WebUI Forge。`--api` で起動）に描かせるときは、`partsgen/forge.example.json` を `partsgen/forge.json` に写して書き換えます（`FORGE.md`。絵ごとに Codex と分けられます。手元で動く SDXL では、絵ごとに、塗り直す所のマスクとタグを書いた「レシピ」が要ります）。`forge.json` が無ければ、今までどおり Codex です。
 - `pipeline.py check` は、Codex が起動できるか（`codex --version`）までしか確かめません。**画像生成が使えるかは、最初に描かせる段階（段階 1 の `draw … 00`）で分かります。** 描けずに止まったら、作業フォルダの `_jobs/j00/out.txt`（Codex の記録）を見てください。
 
 ### 作業フォルダ

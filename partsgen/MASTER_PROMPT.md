@@ -24,7 +24,7 @@ AI で簡単に作れる 60 点ではなく、人が作る 100 点を超える 1
 ## 最初に読むもの
 
 文中の PY は ./.venv/Scripts/python.exe -I partsgen/tools/pipeline.py、HD は ./.venv/Scripts/python.exe -I partsgen/tools/hairdraw.py <キャラ名>（Windows 以外は ./.venv/bin/python）。どちらも、リポジトリのいちばん上のフォルダで実行する。
-最初に PY check を走らせる。.venv が無い・足りない物があるときは、partsgen/README.md の「準備」のとおりに整える（.venv を作る、Real-ESRGAN は PY install-upscaler で取ってくる。取ってくる前に、ユーザーに一言伝える）。Codex CLI が見つからないときは、ユーザーに伝えて止まる。
+最初に PY check を走らせる。.venv が無い・足りない物があるときは、partsgen/README.md の「準備」のとおりに整える（.venv を作る、Real-ESRGAN は PY install-upscaler で取ってくる。取ってくる前に、ユーザーに一言伝える）。Codex CLI が見つからないときは、ユーザーに伝えて止まる（partsgen/forge.json があり、Forge に描かせる設定なら、Codex は要らない。そのときは PY forge-check で、Forge に届くかを確かめる。partsgen/FORGE.md）。
 
 - partsgen/WORKFLOW.md（手順の全部。必ず全部読む）
 - partsgen/KNOWHOW.md（品質の基準・確認のしかた・守ること・失敗と直し方。必ず全部読む）
@@ -45,7 +45,7 @@ AI で簡単に作れる 60 点ではなく、人が作る 100 点を超える 1
 
 ## 決まり
 
-1. 絵を描く作業は、すべて Codex CLI の画像生成で行う（PY draw）。自分で切り貼り・塗りつぶし・図形で埋めて済ませない。
+1. 絵を描く作業は、すべて Codex CLI の画像生成で行う（PY draw。partsgen/forge.json があれば、絵ごとに Forge が描く。Forge の絵は、透過を単色の背景の切り抜きで作るので、ふちを緑の背景に重ねて見る）。自分で切り貼り・塗りつぶし・図形で埋めて済ませない。
    - 互いに独立な絵は、番号を並べて同時に走らせる（1 枚 1〜2.5 分）。待ち時間は先に伝える。3 回やっても通らない絵は、何が駄目かを報告して次へ進む。
    - 自分で書く指示文（00〜13）は、chars/kurage02/prompts の同じ番号の物を手本にする。00 の手本は prompt_00_example.txt（kurage02 の prompt_00.txt は、絵を 2 枚渡す特別な形なので、手本にしない）。末尾には partsgen/tools/codex/rules.txt の決まりを付ける（道具は、自動では付けない。00 と 01 は、手本の末尾の決まりを、そのまま使う。rules.txt の「キャンバスは元の絵と同じ」は、縦横の比が違う元の絵を渡す 00 には合わない）。何を残し、何を消し、何を描き足すかを、このキャラの言葉で具体的に書く。「縦長 1024×1536」「基準と同じ場所・同じ大きさ」「基準に無いものを描き足さない」を入れる。
 2. 顔のパーツ（瞳・目の枠・眉・耳・頭）は、切り抜いたものを使わず、清書させた絵（番号 30・31・33・35・36）を使う。

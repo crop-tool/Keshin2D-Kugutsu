@@ -1,0 +1,96 @@
+{
+ "1": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "gal999_base_green.png"
+  }
+ },
+ "2": {
+  "class_type": "SeeThrough_LoadLayerDiffModel",
+  "inputs": {
+   "cache_tag_embeds": true,
+   "group_offload": false,
+   "model": "layerdifforg/seethroughv0.0.2_layerdiff3d",
+   "quant_mode": "none"
+  }
+ },
+ "3": {
+  "class_type": "SeeThrough_LoadDepthModel",
+  "inputs": {
+   "cache_tag_embeds": true,
+   "group_offload": false,
+   "model": "layerdifforg/seethroughv0.0.1_marigold",
+   "quant_mode": "none"
+  }
+ },
+ "4": {
+  "class_type": "SeeThrough_GenerateLayers",
+  "inputs": {
+   "image": [
+    "1",
+    0
+   ],
+   "layerdiff_model": [
+    "2",
+    0
+   ],
+   "num_inference_steps": 30,
+   "resolution": 1024,
+   "seed": 999001
+  }
+ },
+ "5": {
+  "class_type": "SeeThrough_GenerateDepth",
+  "inputs": {
+   "depth_model": [
+    "3",
+    0
+   ],
+   "layers": [
+    "4",
+    0
+   ],
+   "resolution_depth": -1,
+   "seed": 999002
+  }
+ },
+ "6": {
+  "class_type": "SeeThrough_PostProcess",
+  "inputs": {
+   "layers_depth": [
+    "5",
+    0
+   ],
+   "tblr_split": true,
+   "use_lama": true
+  }
+ },
+ "7": {
+  "class_type": "SeeThrough_SavePSD",
+  "inputs": {
+   "filename_prefix": "chargen/gal999",
+   "parts": [
+    "6",
+    0
+   ]
+  }
+ },
+ "8": {
+  "class_type": "PreviewImage",
+  "inputs": {
+   "images": [
+    "6",
+    1
+   ]
+  }
+ },
+ "9": {
+  "class_type": "PreviewAny",
+  "inputs": {
+   "source": [
+    "7",
+    0
+   ]
+  }
+ }
+}

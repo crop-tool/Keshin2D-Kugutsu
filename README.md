@@ -1,9 +1,10 @@
-# Keshin2D（化身 2D）
+# Keshin2D
 
-<p align="center"><strong>日本語</strong> | <a href="README.en.md">English</a> | <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="README.jp.md">日本語</a> | <strong>English</strong> | <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center"><strong>キャラクターの絵を、ブラウザで動かす 2D アバターです。絵 1 枚から、自分のキャラクターのモデルも作れます。</strong></p>
-<p align="center"><strong>A 2D avatar that runs in your browser, with tools to build your own model from one character picture.</strong></p>
+<p align="center"><strong>A 2D avatar that runs in your browser, with tools to build your own</p>
+
+<p align="center">Fork notice: Work in progress. Based on [rotejin/Keshin2D](https://github.com/rotejin/Keshin2D/) This fork adds a selectable English overlay for the UI (js/i18n.js, EN/JA in the panel) and local image generation for character building — see partsgen/FORGE.md and the in-progress chargen/ folder. Upstream README below</p>
 
 <p align="center">
   <a href="https://github.com/rotejin/Keshin2D/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/rotejin/Keshin2D/actions/workflows/ci.yml/badge.svg"></a>
@@ -15,297 +16,302 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.webp" width="480" alt="絵 1 枚から作ったキャラクターが、マウスの動きに合わせて向きを変え、表情と演技をしているところ">
+  <img src="docs/images/demo.webp" width="480" alt="A character built from one picture turning toward the mouse pointer, changing expressions and playing an act">
 </p>
 
-<p align="center"><sub>キャラクターの絵 1 枚から、このリポジトリの道具と手順で作ったモデルを、マウスで動かしているところです（このモデルは、同梱していません）。</sub></p>
+<p align="center"><sub>A model built from a single character picture with the tools and the workflow in this repository, driven with the mouse (this model is not bundled).</sub></p>
 
-パーツに分けた絵を WebGL2 でメッシュ変形して、顔の向き・視線・まばたき・表情・口・髪と飾りの揺れを、毎フレーム描きます。専用のモデリングソフトは要りません。動かすのに要るのは、Python とブラウザだけです。
+Keshin2D ("keshin", 化身, is the Japanese word for avatar) deforms a character's layered artwork with WebGL2 meshes every frame: head turn, gaze, blinks, expressions, mouth shapes, and hair and accessory physics. No dedicated modeling software is needed. All you need to run it is Python and a browser.
 
-同梱の「クラゲちゃん」と「チワちゃん」のうち、チワちゃんは、キャラクターの絵 1 枚から、このリポジトリの道具と手順で、最後まで通して作ったモデルです。2 体とも、手の身ぶり・演技ができ、ボタン 1 つで、チビの姿に変身します。
+Two models are bundled. One of them, chiwa, was built end to end from a single character picture with the tools and the workflow in this repository. Both can make hand gestures, play acts, and turn into a chibi form with one button.
 
-**▶ ブラウザで試す: <https://rotejin.github.io/Keshin2D/>**（インストール不要。パネルの上の欄で、モデルを切り替えられます）
+**▶ Try it in the browser: <https://rotejin.github.io/Keshin2D/>** (no install; switch models with the selector at the top of the panel)
 
-## 必要なもの
+The control panel follows your browser's language (English unless the browser is set to Japanese); **EN** / **JA** at the top of the panel switches it and remembers the choice. The character-building documents are in Japanese. This page explains what the controls do, by their Japanese labels.
 
-- **Python 3.8 以上**（標準のライブラリだけで動きます。追加のインストールは要りません。3.10・3.12 で確かめています）
-- **WebGL2 が使えるブラウザ**（Google Chrome・Microsoft Edge で確かめています。Firefox・Safari は確かめていません）
-- **OS**: Windows で作り、実際に動かして確かめています。**macOS・Linux は、GitHub Actions の実行環境（画面を出さない Chrome・GPU なし）で、`start.sh` での起動と、表示・操作の検査が通る所まで**確かめています。実際の Mac・Linux の画面で、人が動かした確認は、まだしていません
+## What you need
 
-自分のキャラクターを作る場合は、さらに次のものが必要です（くわしくは [partsgen/README.md](partsgen/README.md)）。
+- **Python 3.8 or later** (standard library only, nothing to install; tested with 3.10 and 3.12)
+- **A browser with WebGL2** (tested with Google Chrome and Microsoft Edge; Firefox and Safari are not tested)
+- **Operating system**: made and tested by hand on Windows. **On macOS and Linux it is checked on GitHub Actions machines (headless Chrome, no GPU): starting with `start.sh`, rendering and the control checks pass there.** It has not yet been tried by a person on a real Mac or Linux desktop
 
-- Python 3.10 以上（`numpy`・`opencv-python`・`pillow`）、Node.js 22 以上
-- **画像生成ができる Codex CLI**（OpenAI。利用には、OpenAI の契約が要ります。Windows の Codex アプリ同梱の物で確かめています）
-- Real-ESRGAN（絵の拡大に使います。Vulkan に対応した GPU が要ります。同梱はしていませんが、準備のコマンド 1 つで、配布元から取ってこられます。[partsgen/UPSCALER.md](partsgen/UPSCALER.md)）
-- AI のコーディングエージェント（Claude Code など。作業を進めさせます）
+To build your own character you also need the following (details in [partsgen/README.md](partsgen/README.md), Japanese):
 
-## まず同梱のモデルで動かしてみる
+- Python 3.10 or later (`numpy`, `opencv-python`, `pillow`) and Node.js 22 or later
+- **A Codex CLI that can generate images** (OpenAI; needs an OpenAI plan. Tested with the one that comes with the Codex app for Windows)
+- Real-ESRGAN for upscaling (needs a Vulkan-capable GPU; not bundled, but one setup command fetches it from its publisher. See [partsgen/UPSCALER.md](partsgen/UPSCALER.md))
+- An AI coding agent such as Claude Code, which carries out the work
 
-このページの **Code → Download ZIP** で取得して展開するか、`git clone` します。そのフォルダの中で、次のどれかで起動します。
+## Try a bundled model first
 
-| OS | 起動のしかた |
+Get the files with **Code → Download ZIP** on this page and extract them, or `git clone` the repository. Then start it from that folder:
+
+| OS | How to start |
 |---|---|
-| Windows | `start.bat` をダブルクリック |
-| macOS・Linux | ターミナルで `./start.sh`（実行できないときは `sh start.sh`。ZIP で取ると、実行の権限が外れることがあります） |
-| どれでも | `python tools/serve.py`（`python3` の環境もあります） |
+| Windows | Double-click `start.bat` |
+| macOS, Linux | Run `./start.sh` in a terminal (or `sh start.sh` if it is not executable; a ZIP download can drop the permission) |
+| Any | `python tools/serve.py` (`python3` on some systems) |
 
-ブラウザが開いて、クラゲちゃん（`kurage02`）が表示されます。Google Chrome があれば Chrome、無ければ既定のブラウザで開きます。
-開いた窓（黒い画面）が、表示用の小さなサーバーです。止めるときは、その窓で Ctrl+C を押すか、窓を閉じます。
+A browser opens and shows kurage02. Google Chrome is used if it is installed, otherwise your default browser.
+The window that opened (the black console) is a small local server. To stop it, press Ctrl+C in that window or close it.
 
-- **モデルの切り替え**: パネルのいちばん上の欄で選びます。最初からチワちゃんで開くときは `start.bat --model chiwa`（`./start.sh --model chiwa`）。
-- 番号 8770 のポートを使います。使われていれば、空いている番号を探します（最大 20 個先まで）。`--port 番号` でも指定できます。
-- `index.html` をダブルクリックして直接開くと、動きません（ブラウザが、ファイルからの読み込みを止めるため）。必ず上の方法で開いてください。
+- **Switching models**: use the selector at the top of the panel. To open chiwa first, run `start.bat --model chiwa` (`./start.sh --model chiwa`).
+- Port 8770 is used. If it is taken, the next free port is used (up to 20 ports higher). You can also pass `--port N`.
+- Opening `index.html` by double-clicking it does not work, because browsers block loading from local files. Always start it as described above.
 
-![ふだんの画面](docs/images/viewer.jpg)
+![The everyday screen](docs/images/viewer.jpg)
 
-## できること
+## What it does
 
-- **動かし方は 3 つ**: マウス（カーソルの方を向く）・Web カメラ（顔の動きに合わせる）・おまかせ（ひとり芝居）
-- **表情 26 個**と、マイクの口パク（声の母音で、口の形も変わります）
-- **演技 6 つ**（ガチ恋距離・ドヤ・ひょこっ・大泣き・仰天・激怒）: ボタンかキー 1 つで、ひと続きの見せ場の動きをします
-- **手の身ぶり 13 個**（手をふる・ピース・指ハートなど）と、マイクを持って歌う動き
-- **チビの姿に変身**（同梱の 2 体とも。もう一度押すと、もとに戻ります）
-- **髪・飾りの揺れ**（房ごとの髪、リボン、ピアス、アホ毛など）を、好みの強さに調整できます。**髪の色**も変えられます
-- **OBS** のブラウザソースに、透過で出せます。配信中の画面へ、別のページや道具から、手・演技・表情を出す「合図」も使えます
-- **絵 1 枚から、新しいキャラを作れます**（画像生成と、同梱の道具で。[自分のキャラクターを作る](#自分のキャラクターを作る)）
-- カメラの映像・マイクの音は、ブラウザの中だけで処理します。外へは送りません
+- **Three ways to drive it**: the mouse (the character looks at the pointer), a webcam (follows your face) and a scripted idle act
+- **26 expressions** and microphone lip sync (the mouth shape follows the vowel you say)
+- **Six acts** (a close-up, a smug pose, a peek from below, bawling, astonished, furious): one button or key plays a short staged performance
+- **13 hand gestures** (wave, peace sign, finger heart and more), and singing with a microphone in hand
+- **A chibi form** for both bundled models (press again to change back)
+- **Hair and accessory physics** (hair locks, ribbons, earrings, an ahoge and so on), with adjustable strength. The **hair color** can be changed too
+- A transparent output for an **OBS** browser source, and **cues**: another page or tool can trigger hands, acts and expressions on the screen you are streaming
+- **A new character from one picture**, using image generation and the bundled tools ([Make your own character](#make-your-own-character))
+- Webcam frames and microphone audio are processed inside the browser only. Nothing is uploaded
 
-## 同梱のモデル
+## Bundled models
 
-| クラゲちゃん（`kurage02`） | チワちゃん（`chiwa`） |
+| kurage02 (クラゲちゃん) | chiwa (チワちゃん) |
 | --- | --- |
-| <img src="docs/images/kurage02.jpg" alt="クラゲちゃんの表情・向き・手の身ぶり・演技" width="380"> | <img src="docs/images/chiwa.jpg" alt="チワちゃんの表情・向き・手の身ぶり・演技" width="380"> |
-| 最初に開くモデル。傘（帽子）・髪飾り・胸のリボンが揺れます | アホ毛と、耳のピアスが揺れます |
+| <img src="docs/images/kurage02.jpg" alt="Expressions, a head turn, a hand gesture and an act of kurage02" width="380"> | <img src="docs/images/chiwa.jpg" alt="Expressions, a head turn, a hand gesture and an act of chiwa" width="380"> |
+| Opens first. The jellyfish hat, the hair ornament and the chest ribbon swing | The ahoge and the earrings swing |
 | `models/kurage02/` | `models/chiwa/` |
-| 変身するチビ: `models/chibi_kurage/` | 変身するチビ: `models/chibi/` |
+| Chibi form: `models/chibi_kurage/` | Chibi form: `models/chibi/` |
 
-<p align="center"><img src="docs/images/chibi.jpg" alt="チビの姿のクラゲちゃんとチワちゃん" width="560"></p>
+<p align="center"><img src="docs/images/chibi.jpg" alt="The chibi forms of kurage02 and chiwa" width="560"></p>
 
-`partsgen/chars/` に、同梱のモデル（チビの 2 体も）の設定（`char.json`）、画像生成への指示文（`prompts/`）、作ったとき・見直したときの記録（`NOTES.md`）も入っています。
+`partsgen/chars/` holds, for each bundled model (the chibi forms included), its settings (`char.json`), the prompts given to the image generator (`prompts/`) and the notes from building or reviewing it (`NOTES.md`, Japanese).
 
-チワちゃんは、通す途中で、道具と手順書も直しながら作りました（記録: [partsgen/chars/chiwa/NOTES.md](partsgen/chars/chiwa/NOTES.md)）。
+The tools and the workflow were also fixed along the way while chiwa was being built (notes: [partsgen/chars/chiwa/NOTES.md](partsgen/chars/chiwa/NOTES.md)).
 
-同梱のモデルは、チビの 2 体と、手の絵（`hands/`）も含めて、どれも、プログラムと同じ MIT License です（[ライセンス](#ライセンス)）。
+All bundled models, including the two chibi forms and the hand artwork in `hands/`, are under the same MIT License as the code ([License](#license)).
 
-## 画面の操作
+## Controls
 
-左のパネルは、上から 3 つに分かれています。ふだん使うのは、いちばん上だけです。
+The panel on the left has three levels. For everyday use you only need the top one.
 
-**ふだんの画面**
+**The everyday screen**
 
-| 操作 | 内容 |
+| Control (label in the panel) | What it does |
 |---|---|
-| モデル | いちばん上の欄で、モデルを切り替えます（同梱のモデルと、自分で作ったモデル） |
-| 動かし方 | マウス（カーソルの方を向く）・カメラ（Web カメラで、顔の動きに合わせる）・おまかせ（約 14 秒のひとり芝居を、くり返す）。「マウス」を押すと、表情も通常に戻ります |
-| マイクで口パク | 声に合わせて口を動かします。声の母音（あいうえお）で口の形も変わります。右に、音の大きさが出ます。喋っても棒が少ししか伸びず、口の開きが小さいときは、すぐ下の「マイクの感度」を上げます |
-| 口パクデモ | 音を出さずに、話している口を見せます |
-| 表情 | 通常を入れて 26 個。よく使う 8 個（通常を含む）は上に並び、数字キー（1〜8）でも切り替えられます。残りは「ほかの表情」の中です |
-| 手 | 手の身ぶり 13 個（両手・左手・右手・手を使わない物に分かれています）と「マイクで歌う」。ボタンに書いてあるキーでも出せます。歌っている間は、スペースキーで拍を合わせられます。開いた直後は、手の絵を読み込む間、ボタンが薄くなっています |
-| 演技 | ガチ恋距離・ドヤ・ひょこっ・大泣き・仰天・激怒。ボタンか、ボタンに書いてあるキー（L・D・K・N・E・A）で、ひと続きの動きをします |
-| 変身 | 「ちびキャラに変身」（キーの O）。もう一度押すと、もとに戻ります。チビの読み込みが終わる前に押すと、「準備中… 40%」のように出て、終わりしだい変身します。チビの間は、演技と表情だけが出ます（手とマイクは出ません） |
-| 背景 | 明るい色・暗い色・白・緑（クロマキー）・透過 |
-| 配置 | 画面をドラッグで位置、ホイールで大きさ、ダブルクリックで元に戻す |
-| 隠す | 操作パネルを隠します（H キーでも切り替え）。隠したあとは、マウスを動かすと、左上に、パネルを出すボタン（☰）が出ます |
+| Model selector (top) | Switches models: the bundled ones and any you made |
+| EN / JA (top) | Switches the panel between English and Japanese (at first it follows the browser's language). Only the text on screen changes. The choice is saved in the browser and also applies to `remote.html` |
+| 動かし方 (drive mode) | マウス = follow the mouse, カメラ = follow your face with a webcam, おまかせ = repeat a scripted act of about 14 seconds. Pressing マウス also resets the expression |
+| マイクで口パク (mic lip sync) | Moves the mouth with your voice; the shape follows the vowel. The bar on the right shows the volume. If the bar barely moves when you talk and the mouth opens too little, raise マイクの感度 (mic sensitivity) just below |
+| 口パクデモ (lip sync demo) | Shows a talking mouth without sound |
+| 表情 (expressions) | 26 including neutral. The 8 most used are on top and on the number keys 1–8; the rest are under ほかの表情 |
+| 手 (hands) | 13 gestures, grouped as both hands, left hand, right hand and no hands, plus マイクで歌う (sing with a microphone). The key written on each button works too. While singing, the space bar sets the beat. Right after opening, the buttons stay dimmed while the hand artwork loads |
+| 演技 (acts) | ガチ恋距離 (close-up), ドヤ (smug), ひょこっ (peek), 大泣き (bawling), 仰天 (astonished) and 激怒 (furious). The button, or the key written on it (L, D, K, N, E, A), plays a short staged performance |
+| 変身 (transform) | ちびキャラに変身 (the O key) turns the character into its chibi form; press again to change back. If you press it before the chibi has finished loading, the button shows 準備中… 40% (preparing) and the change happens as soon as it is ready. In chibi form only acts and expressions are available (no hands, no microphone) |
+| 背景 (background) | Light, dark, white, green (chroma key) or transparent |
+| Placement | Drag to move, scroll to resize, double-click to reset |
+| 隠す (hide) | Hides the panel (the H key toggles it). Move the mouse to get the ☰ button at the top left back |
 
-**好みに合わせる**（押すと開きます）
+**好みに合わせる (tune to taste)**, opened by clicking it
 
-![好みに合わせる](docs/images/viewer_prefs.jpg)
+![Tune to taste](docs/images/viewer_prefs.jpg)
 
-| 項目 | 内容 |
+| Item | What it does |
 |---|---|
-| 動きの好み | 髪と飾りの揺れ・体の動き（呼吸・ゆれ）・瞳のぷるんを、そのキャラの初期の動きに対する割合（100% が初期）で決めます。「おちついた・ふつう・元気」で、まとめて切り替えられます。値を変えると、ためしに顔を振って見せます |
-| 飾りごとに決める | そのキャラに付いている飾り（リボン・鎖・ピアスなど）を、1 つずつ決められます。キャラによって、数と名前が変わります |
-| 髪の色 | 色見本・スライダー・好きな色で、髪（と眉）の色を変えます。線の色は変わりません。「もとの色」で戻ります |
-| 向きの上限 | 9 方向のボタンを押すと、その向きの上限いっぱいで顔が止まります。止めたまま、左右・上・下・かしげの上限を動かして決めます |
-| マイクの口パク | 口パクの大きさ、小さい音を無視、声の高さ。口の形が声と合わないときは「声を覚えさせる」（「あ」から「お」まで、順に案内します） |
-| 母音の口の大きさ | 母音を押すと、その口の形で止まります。開き・幅・上下の位置を決められます |
+| 動きの好み (motion) | Hair and accessory sway, body motion (breathing and sway) and the eye bounce, as a percentage of the model's default. おちついた / ふつう / 元気 (calm / normal / lively) set all three at once. Changing a value makes the head shake once to show the result |
+| 飾りごとに決める (per accessory) | Sets each accessory of the model (ribbons, chains, earrings and so on) separately. The list depends on the model |
+| 髪の色 (hair color) | Changes the color of the hair (and the eyebrows) with swatches, sliders or a color picker. Line colors stay as they are. もとの色 (original) restores it |
+| 向きの上限 (turn limits) | The nine direction buttons hold the head at the limit in that direction, so you can adjust the left/right, up, down and tilt limits while looking at it |
+| マイクの口パク (mic lip sync) | Mouth size, noise gate and voice pitch. If the mouth shapes do not match your voice, use 声を覚えさせる (teach your voice), which walks you through the five vowels |
+| 母音の口の大きさ (vowel shapes) | Pressing a vowel holds that mouth shape, so you can set its opening, width and height |
 
-**キャラを作る人向け**: キャラの初期値を決めるための、細かい項目です（手で動かす、顔の動き・髪の揺れのくわしい値、揺れ物ごとの値、瞳の動き、「今の調整値を書き出す」）。ふだん使うだけなら、開かなくてかまいません。
+**キャラを作る人向け (for model authors)** holds the detailed values used to set a model's defaults. You do not need to open it for everyday use.
 
-調整した値と配置は、ブラウザに保存されます（モデルごと。ポートの番号が変わると、別の保存になります）。「好みを全部もとに戻す」で、そのキャラの初期値に戻せます。
+Tuning values and the placement are saved in the browser (per model; a different port number is a separate store). 好みを全部もとに戻す (reset all) restores the model's defaults.
 
-### OBS で使う
+### Using it with OBS
 
-パネルのいちばん下の「OBS 用の URL をコピー」を押すと、今の配置・動かし方と、調整した値を入れた URL ができます。それを、OBS の「ブラウザ」ソースの URL に貼ります（サーバーは起動したままにします）。
-調整した値は、ブラウザに保存されるだけなので、OBS（別の保存場所を持ちます）には、この URL で渡します。調整を変えたら、もう一度コピーして貼り直します。
+Press **OBS 用の URL をコピー** (copy URL for OBS) at the bottom of the panel to get a URL that carries the current placement, drive mode and tuning values. Paste it into the URL of an OBS Browser source, and keep the server running.
+Tuning values live only in your browser, and OBS has its own storage, so they are passed in this URL. Copy and paste it again after you change the tuning.
 
-手で書くときの、いちばん短い形は次のとおりです（`model=` は、使うモデルの名前）。
+The shortest URL you can write by hand is (`model=` is the model name):
 
 ```text
 http://127.0.0.1:8770/index.html?model=kurage02&ui=0&bg=transparent
 ```
 
-`ui=0` で操作パネルを出さず、`bg=transparent` で背景を透過にします。幅と高さは、配信の画面に合わせてください。
+`ui=0` hides the panel and `bg=transparent` makes the background transparent. Set the width and height to suit your scene.
 
-**OBS の上での動きは、まだ確かめていません**（マウス追従・Web カメラ・マイクが、OBS のブラウザソースの中で使えるかを含めて）。
-うまく動かないときは、ふつうのブラウザで `bg=green`（緑の背景）にして開き、その窓をウィンドウキャプチャして、クロマキーで抜く方法もあります。
+**It has not been tested inside OBS yet**, including whether mouse following, the webcam and the microphone work inside an OBS browser source.
+If it does not work, you can open it in a normal browser with `bg=green`, capture that window and key out the green.
 
-### 合図で動かす
+### Driving it with cues
 
-画面の URL に `cue=1` を付けて開くと、その画面は、表示用のサーバーへ送られた「合図」で、手・演技・表情を出します。配信に出している画面（OBS のブラウザソースなど）を、別のブラウザやボタンの道具から動かすための仕組みです。
+A screen opened with `cue=1` in its URL plays hands, acts and expressions when a cue is sent to the local server. This lets another browser or a button tool drive the screen you are streaming (an OBS browser source, for example).
 
-- **操作用のページ**: `http://127.0.0.1:8770/remote.html` を開いて、ボタンを押します。
-- **URL で送る**: `http://127.0.0.1:8770/cue?c=hand:wave` のように開きます（返事は `ok <届いた画面の数>`）。合図は `hand:<名前>`（手）・`act:<名前>`（演技）・`expr:<表情の名前>`・`chibi:toggle`（変身）・`sing:toggle`（マイクで歌う）で、手と演技の名前は `remote.html` の中に並んでいます。
-- **スマートフォンから**操作用のページを開くときは、`start.bat --lan`（`./start.sh --lan`）で起動します。**このフォルダの中身が、同じネットワークの中から見えるようになります。家の中のネットワークだけで使ってください。**
+- **The remote page**: open `http://127.0.0.1:8770/remote.html` and press the buttons.
+- **By URL**: open `http://127.0.0.1:8770/cue?c=hand:wave` (the reply is `ok <number of screens reached>`). Cues are `hand:<name>`, `act:<name>`, `expr:<expression name>`, `chibi:toggle` (transform) and `sing:toggle` (sing with a microphone); the hand and act names are listed in `remote.html`.
+- **From a phone**: start with `start.bat --lan` (`./start.sh --lan`) to open the remote page from a phone. **This makes the contents of this folder visible to the whole local network. Use it on your home network only.**
 
-合図は、`start.bat`・`start.sh`・`python tools/serve.py` で開いたときだけ使えます（GitHub Pages などの、ファイルを置くだけの場所では使えません）。合図を受けるのは、`cue=1` を付けて開いた画面だけです。
+Cues work only when started with `start.bat`, `start.sh` or `python tools/serve.py` (not on static hosting such as GitHub Pages). Only screens opened with `cue=1` react to them.
 
-### URL の指定
+### URL parameters
 
-`index.html?` のあとに `&` でつなげて書きます。
+Add them after `index.html?`, joined with `&`.
 
-| 指定 | 例 | 内容 |
+| Parameter | Example | Meaning |
 |---|---|---|
-| `model` | `model=chiwa` | 開くモデル（`models/` の中のフォルダ名。書かなければ `kurage02`） |
-| `hair` | `hair=0` | 髪を出さない（顔の確認用。指定しなければ髪を出す） |
-| `ui` | `ui=0` | 操作パネルを出さない |
-| `bg` | `bg=transparent` | 背景（`room`・`dark`・`white`・`green`・`transparent`） |
-| `mode` | `mode=demo` | 動かし方（`mouse`・`camera`・`demo` = おまかせ） |
-| `exp` | `exp=笑顔` | 表情。指定すると、その表情で止めて表示します |
-| `yaw`・`pitch`・`roll` | `yaw=20` | 顔の左右・上下・かしげ（度）。指定すると、その向きで止めて表示します |
-| `cx`・`cy`・`zoom` | `zoom=2&cy=800` | 表示の中心と大きさ（指定すると、保存した配置を使いません） |
-| `cue` | `cue=1` | 合図を受ける（上の「合図で動かす」） |
-| `chibi` | `chibi=1` | チビの姿から始める（変身できるモデルで） |
-| `twin` | `twin=0` | 変身を使わない（チビのモデルを読み込みません） |
-| `hands` | `hands=0` | 手を使わない（手の絵を読み込みません） |
+| `model` | `model=chiwa` | The model to open (a folder name under `models/`; `kurage02` if omitted) |
+| `hair` | `hair=0` | Hide the hair (for checking the face; shown by default) |
+| `ui` | `ui=0` | Hide the control panel |
+| `bg` | `bg=transparent` | Background (`room`, `dark`, `white`, `green`, `transparent`) |
+| `mode` | `mode=demo` | Drive mode (`mouse`, `camera`, `demo` = the scripted act) |
+| `exp` | `exp=笑顔` | An expression, by its Japanese name; the model is held in it |
+| `yaw`, `pitch`, `roll` | `yaw=20` | Head turn, nod and tilt in degrees; the model is held there |
+| `cx`, `cy`, `zoom` | `zoom=2&cy=800` | View centre and size (the saved placement is then ignored) |
+| `cue` | `cue=1` | React to cues (see "Driving it with cues" above) |
+| `chibi` | `chibi=1` | Start in chibi form (for models that can transform) |
+| `twin` | `twin=0` | Turn the transformation off (the chibi model is not loaded) |
+| `hands` | `hands=0` | Turn the hands off (the hand artwork is not loaded) |
+| `lang` | `lang=en` | Panel language (`ja` or `en`) for this page only; the saved choice is not changed |
 
-ほかに、「キャラを作る人向け」のスライダーの項目も、名前で指定できます（例: `yawMax=25`。名前は `js/avatar.js` の `PARAMS`・`TUNE`）。調整した値をまとめて渡す `set=` は、「OBS 用の URL をコピー」が作ります。
+The sliders under キャラを作る人向け can also be set by name (for example `yawMax=25`; the names are in `PARAMS` and `TUNE` in `js/avatar.js`). `set=`, which carries all tuning values, is produced by the OBS URL button.
 
-## 自分のキャラクターを作る
+## Make your own character
 
-キャラクターの絵 1 枚から、画像生成（Codex CLI）で、パーツを清書した絵を描かせ、同梱の道具で切り出し・配置して、モデルを書き出します。
+From one character picture, an image generator (Codex CLI) redraws the parts, and the bundled tools cut them out, place them and export a model.
 
-1. **準備する**
-   [partsgen/README.md](partsgen/README.md) の「準備」のとおりに、Python の環境・Real-ESRGAN・Codex CLI をそろえます（そろったかは、コマンド 1 つで確かめられます）。
-2. **AI に、絵の場所と名前を渡す**
-   AI のコーディングエージェント（Claude Code など）を、このフォルダで開きます。[partsgen/MASTER_PROMPT.md](partsgen/MASTER_PROMPT.md) の指示文を貼り、**キャラクターの絵の場所と、付けたい名前（英数字）の 2 行だけ**を書き換えて渡します。
-3. **止まる所で、見て決める**
-   基準の絵が、そのキャラに見えるか。髪のデザインの案。動かしたときの感触。この 3 か所で、エージェントが止まって確かめます。あとは、エージェントが進めます。
+1. **Set up**
+   Follow "準備" (setup) in [partsgen/README.md](partsgen/README.md) to prepare the Python environment, Real-ESRGAN and Codex CLI. One command checks that everything is ready.
+2. **Give the agent the picture and a name**
+   Open an AI coding agent (such as Claude Code) in this folder. Paste the prompt in [partsgen/MASTER_PROMPT.md](partsgen/MASTER_PROMPT.md) and change **only two lines: the path of the picture and the name you want (letters and digits)**.
+3. **Decide at the stops**
+   The agent stops for you at three points: whether the base picture looks like your character, which hair design to use, and how it feels when it moves. It does the rest.
 
-できたモデルは `models/<名前>/` に入り、パネルのいちばん上の欄か、`start.bat --model <名前>` で開けます。
+The finished model goes to `models/<name>/` and opens from the selector at the top of the panel or with `start.bat --model <name>`.
 
-- **指示 1 つで、いつも同じ質の物ができる、という所までは、まだ確かめていません。** これまでのキャラは、どれも、途中で道具と手順書を直しながら通しました。つまずいた所と直し方は、手順書に入れてありますが、直したあとの手順書だけで、新しいキャラを最初から通し直したことは、まだありません（確かめてある範囲は、`partsgen/MASTER_PROMPT.md` の冒頭）。
-- 生成結果は毎回異なるため、仕上がりには差が出ます。AI が確認できるのは、止めたコマだけなので、動きの感触は、実際に動かして確かめてください。気になった所は、感じたままの言葉で伝えれば足ります（「紙のようにぺらぺらしている」「耳に通っていない感じがする」など）。
-- キャラを作る道具（`partsgen/`）は、Windows で作り、確かめています。macOS・Linux では確かめていません（動かすだけなら、上の「必要なもの」のとおり）。Windows のユーザー名が日本語の PC でも使えます。
-- 渡す絵は、自分が使ってよい絵にしてください。
+- **It is not yet confirmed that one prompt always gives the same quality.** Every character so far was built while the tools and the workflow were still being fixed. What went wrong and how it was fixed is written into the workflow, but no new character has been run from scratch with the fixed workflow alone (what has been checked is listed at the top of `partsgen/MASTER_PROMPT.md`).
+- Generated pictures differ every time, so results vary. The agent can only check still frames, so judge the motion by moving the model yourself. Telling the agent what feels wrong in your own words is enough.
+- The character tools in `partsgen/` were made and tested on Windows. They are not tested on macOS or Linux (for just running the viewer, see "What you need" above).
+- The prompt, the workflow and the notes are in Japanese. An agent that reads Japanese can follow them as they are.
+- Use a picture you are allowed to use.
 
-同梱のチワちゃんを作ったときに、見たこと・決めた値・つまずいた所は、[partsgen/chars/chiwa/NOTES.md](partsgen/chars/chiwa/NOTES.md) に残してあります。
+The notes from building chiwa (what was observed, the values chosen and what went wrong) are in [partsgen/chars/chiwa/NOTES.md](partsgen/chars/chiwa/NOTES.md).
 
-## ドキュメント
+## Documentation
 
-| 目的 | 読むもの |
+Everything below except this page is in Japanese.
+
+| Purpose | Read |
 | --- | --- |
-| 自分のキャラクターを作る（要るもの・準備・流れ） | [partsgen/README.md](partsgen/README.md) |
-| エージェントに渡す指示文 | [partsgen/MASTER_PROMPT.md](partsgen/MASTER_PROMPT.md) |
-| 手順の全部（段階 0〜8、設定の項目、章ごとの落とし穴） | [partsgen/WORKFLOW.md](partsgen/WORKFLOW.md) |
-| 品質の基準、確かめ方、失敗と直し方 | [partsgen/KNOWHOW.md](partsgen/KNOWHOW.md) |
-| 出来たキャラに、ふだんの動き・演技・手・変身を付ける | [partsgen/GIMMICKS.md](partsgen/GIMMICKS.md) |
-| 新しい表情・手の身ぶり・演技を、言葉で頼む（指示文） | [partsgen/GIMMICK_PROMPT.md](partsgen/GIMMICK_PROMPT.md) |
-| 絵 1 枚から通して作った例（チワちゃん） | [partsgen/chars/chiwa/NOTES.md](partsgen/chars/chiwa/NOTES.md) |
-| コーディング AI 向けの作業の決まり | [AGENTS.md](AGENTS.md) |
-| 変更の履歴 | [CHANGELOG.md](CHANGELOG.md) |
-| 開発に参加する | [CONTRIBUTING.md](.github/CONTRIBUTING.md) |
-| 使わせてもらっている物と、そのライセンス | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+| Building your own character (requirements, setup, flow) | [partsgen/README.md](partsgen/README.md) |
+| The prompt to give the agent | [partsgen/MASTER_PROMPT.md](partsgen/MASTER_PROMPT.md) |
+| The whole workflow (stages 0–8, settings, pitfalls) | [partsgen/WORKFLOW.md](partsgen/WORKFLOW.md) |
+| Quality bar, how to check, failures and fixes | [partsgen/KNOWHOW.md](partsgen/KNOWHOW.md) |
+| Adding everyday motion, acts, hands and the chibi transformation to a finished character | [partsgen/GIMMICKS.md](partsgen/GIMMICKS.md) |
+| Asking an agent in plain words for a new expression, hand gesture or act (prompt) | [partsgen/GIMMICK_PROMPT.md](partsgen/GIMMICK_PROMPT.md) |
+| A worked example from one picture (chiwa) | [partsgen/chars/chiwa/NOTES.md](partsgen/chars/chiwa/NOTES.md) |
+| Rules for coding agents | [AGENTS.md](AGENTS.md) |
+| Change history | [CHANGELOG.md](CHANGELOG.md) |
+| Contributing | [CONTRIBUTING.md](.github/CONTRIBUTING.md) |
+| Third-party notices | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
-フォルダの構成:
+Folder layout:
 
-| 場所 | 内容 |
+| Path | Contents |
 |---|---|
-| `index.html`、`js/avatar.js` | ビューアとエンジン |
-| `js/keyshape.js` | 目と口を、描いた絵（キーの形）の変形で動かす |
-| `js/lipsync.js`・`js/liplook.js` | マイクの口パク（音の大きさと母音・口の形の選び方） |
-| `js/hands.js`、`hands/<名前>/` | 手の身ぶりと、その絵（同梱は `kurage02` と `chiwa` の物） |
-| `js/twin.js` | チビの姿への変身 |
-| `js/toon.js` | 表情に付く、汗・怒りマークなどの小さな絵（漫符）。「キャラを作る人向け」の「カートゥーン度」を上げたときに出ます（初期値は 0 = 出ません） |
-| `js/clip.js` | 演技に動画を差し込む仕組み（`clips/<名前>/clips.json` を置いたモデルだけ。同梱のモデルでは使っていません） |
-| `remote.html` | 合図の操作用のページ |
-| `models/<名前>/` | モデル（`model.json` と `parts/*.png`）。同梱は `kurage02`・`chiwa` と、変身するチビの `chibi_kurage`・`chibi` |
-| `models/index.json` | パネルの「モデルを選ぶ欄」に出すモデルの一覧（`tools/serve.py` で開くと、自分で作ったモデルも自動で足されます） |
-| `tools/serve.py` | 表示用のサーバー（`start.bat`・`start.sh` が使う） |
-| `tools/check_repo.py` | リポジトリの中身が、そろっているかの検査 |
-| `vendor/mediapipe/` | Web カメラの顔の追跡（MediaPipe Tasks Vision 0.10.14 と Face Landmarker のモデル。`SHASUMS256.txt` に、取ってきたときのチェックサム） |
-| `partsgen/` | 新しいキャラを作る道具と手順書。`partsgen/chars/` に、同梱のモデルの設定・指示文・記録 |
-| `docs/images/` | この説明に使っている絵 |
+| `index.html`, `js/avatar.js` | The viewer and the engine |
+| `js/keyshape.js` | Drives the eyes and the mouth by deforming drawn key shapes |
+| `js/lipsync.js`, `js/liplook.js` | Microphone lip sync (volume and vowels, and how the mouth shape is picked) |
+| `js/hands.js`, `hands/<name>/` | Hand gestures and their artwork (bundled for `kurage02` and `chiwa`) |
+| `js/twin.js` | The chibi transformation |
+| `js/toon.js` | Small cartoon marks that go with expressions (sweat drops, anger marks and so on). They appear when カートゥーン度 (cartoon level) under キャラを作る人向け is raised; the default is 0, which shows none |
+| `js/clip.js` | Plays a video inside an act (only for models with `clips/<name>/clips.json`; the bundled models do not use it) |
+| `js/i18n.js` | The English text of the panel and `remote.html` (the EN button). Text it does not know stays in Japanese |
+| `remote.html` | The remote page for cues |
+| `models/<name>/` | A model (`model.json` and `parts/*.png`). `kurage02` and `chiwa` are bundled, with their chibi forms `chibi_kurage` and `chibi` |
+| `models/index.json` | The list for the model selector (`tools/serve.py` adds your own models automatically) |
+| `tools/serve.py` | The local server used by `start.bat` and `start.sh` |
+| `tools/check_repo.py` | Checks that the repository is complete and consistent |
+| `vendor/mediapipe/` | Webcam face tracking (MediaPipe Tasks Vision 0.10.14 and the Face Landmarker model, with checksums in `SHASUMS256.txt`) |
+| `chargen/` | Character generator (work in progress): a fixed layout for generated parts |
+| `partsgen/` | Tools and documents for building a new character; `partsgen/chars/` holds the settings, prompts and notes of the bundled models |
+| `docs/images/` | Pictures used on this page |
 
-サーバーを使わずに、ファイルを置くだけの場所（GitHub Pages など）でも動きます。その場合、モデルを選ぶ欄に出るのは、`models/index.json` に書いたモデルです。
+It also runs from static hosting such as GitHub Pages, without the server. In that case the selector shows the models listed in `models/index.json`.
 
-## 困ったときは
+## Troubleshooting
 
-### ZIP から起動すると Windows の警告が出る
+### Windows shows a warning when I start it from the ZIP
 
-インターネットから入手したファイルなので、`start.bat` を開くときに、「Windows によって PC が保護されました」などの警告が出ることがあります。ZIP を展開する前に、ZIP を右クリック → **プロパティ** → 下にある **許可する** にチェック → **OK** としてから展開すると、この警告は出なくなります。
+The files came from the internet, so opening `start.bat` may show a warning such as "Windows protected your PC". Before extracting, right-click the ZIP → **Properties** → tick **Unblock** at the bottom → **OK**, then extract. The warning no longer appears.
 
-### 「Python 3.8 or later was not found.」と出る
+### It says "Python 3.8 or later was not found."
 
-Python が入っていないか、古い版です。<https://www.python.org/downloads/> から入れて、もう一度 `start.bat` を開いてください。
+Python is missing or too old. Install it from <https://www.python.org/downloads/> and open `start.bat` again.
 
-### 何も表示されない・「画像を読み込み中…」のまま
+### Nothing appears, or it stays at "画像を読み込み中…" (loading images)
 
-- 最初に開いたときは、絵（同梱のモデルは、1 体で約 11 MB）を読み込みます。「画像を読み込み中… 57 / 123」のように数字が進んでいれば、読み込みの途中です。回線によっては、数十秒かかります。
-- `index.html` を直接開いていないかを確かめてください（アドレスが `file:///` で始まっていたら、直接開いています）。`start.bat`・`start.sh`・`python tools/serve.py` で開きます。
-- 黒い画面（サーバー）を閉じると、表示できなくなります。開いたままにしてください。
-- パネルの「動かし方」の下に「WebGL2 が使えません」と出たら、ブラウザが対応していません。Google Chrome か Microsoft Edge で開いてください。
+- The first time, the artwork has to load (about 11 MB per bundled model). If the count in "画像を読み込み中… 57 / 123" keeps going up, it is still loading. On a slow connection this can take tens of seconds.
+- Check that you did not open `index.html` directly (the address would start with `file:///`). Start it with `start.bat`, `start.sh` or `python tools/serve.py`.
+- Closing the black console window stops the server. Keep it open.
+- If the line under 動かし方 says "WebGL2 が使えません" (WebGL2 is not available), your browser does not support it. Use Google Chrome or Microsoft Edge.
 
-### カメラで動かない
+### The webcam does not work
 
-「カメラ」を押すと、ブラウザが、カメラを使う許可を求めます。許可しなかったときは、アドレスバーの左のアイコンから、カメラを許可し直してください。パネルの「動かし方」の下に「カメラを開始できませんでした」と出たときは、ほかのアプリがカメラを使っていないかも確かめてください。
+Pressing カメラ makes the browser ask for permission to use the camera. If you declined, allow it again from the icon at the left of the address bar. If the line under 動かし方 says "カメラを開始できませんでした" (could not start the camera), also check that no other app is using the camera.
 
-### マイクで口が動かない
+### The mouth does not move with the microphone
 
-「マイクで口パク」を入れると、ブラウザが、マイクを使う許可を求めます。喋っても、右の棒（音の大きさ）が少ししか伸びず、口の開きが小さいときは、すぐ下の「マイクの感度」を上げます（喋ったときに、棒がいっぱいまで伸びるくらいが目安）。棒はよく動いているのに、口の動きが小さいときは、「好みに合わせる」→「マイクの口パク」で、大きさを上げます。口の形が声と合わないときは、同じ所の「声を覚えさせる」を使います。
+Turning on マイクで口パク makes the browser ask for permission to use the microphone. If the volume bar barely moves when you talk and the mouth opens too little, raise マイクの感度 (mic sensitivity) just below it (aim for the bar reaching the end when you talk). If the bar moves well but the mouth barely does, raise the size under 好みに合わせる → マイクの口パク. If the shapes do not match your voice, use 声を覚えさせる in the same place.
 
-### 動きがおかしくなった・調整を元に戻したい
+### The motion went wrong, or I want my tuning reset
 
-「好みに合わせる」のいちばん下の「好みを全部もとに戻す」で、そのキャラの初期値に戻ります。位置と大きさは、画面をダブルクリックすると戻ります。
+好みを全部もとに戻す at the bottom of 好みに合わせる restores the model's defaults. Double-click the view to reset the position and size.
 
-### 作ったモデルが、欄に出ない
+### My new model is not in the selector
 
-- `models/<名前>/model.json` があるかを確かめてください。
-- `start.bat`・`start.sh`・`python tools/serve.py` で開いていれば、自動で出ます。ファイルを置くだけの場所（GitHub Pages など）では、`models/index.json` に、名前を 1 行足します。
+- Check that `models/<name>/model.json` exists.
+- When started with `start.bat`, `start.sh` or `python tools/serve.py`, it appears automatically. On static hosting such as GitHub Pages, add a line with its name to `models/index.json`.
 
-### Linux で、パネルの文字が □ になる
+### On Linux the panel text shows as boxes (□)
 
-日本語のフォントが入っていません。Noto Sans CJK などの日本語フォントを入れてください（Ubuntu・Debian なら `sudo apt install fonts-noto-cjk`）。絵と動きには、影響しません。
+No Japanese font is installed. Install one such as Noto Sans CJK (`sudo apt install fonts-noto-cjk` on Ubuntu or Debian). The artwork and the motion are not affected. You can also press EN at the top of the panel to use English labels.
 
-## 新しい版にする
+## Updating
 
-**git で入手した場合**: サーバー（黒い画面）を止める → `git pull` → `start.bat` を開く。
+**If you used git**: stop the server (the black console), run `git pull`, then open `start.bat`.
 
-**ZIP で入手した場合**: 新しい ZIP を別のフォルダに展開し、古いフォルダから、自分で作ったモデル（`models/<名前>/`）と、その設定（`partsgen/chars/<名前>/`）を、同じ場所へコピーします。
+**If you used the ZIP**: extract the new ZIP into another folder and copy the models you made (`models/<name>/`) and their settings (`partsgen/chars/<name>/`) from the old folder to the same places.
 
-調整した値は、ブラウザに保存されているので、そのまま使われます。インストールしている物は無いので、やめるときは、フォルダごと削除します（調整した値は、ブラウザの「サイトのデータ」を消すと消えます）。
+Tuning values are stored in the browser and keep working. Nothing is installed, so to remove it, delete the folder (tuning values go away when you clear the site data in the browser).
 
-## 質問・不具合の報告
+## Questions and bug reports
 
-[Issue](https://github.com/rotejin/Keshin2D/issues/new/choose) から、テンプレートを選んで書いてください。書いてほしいことは [SUPPORT.md](.github/SUPPORT.md) にあります。脆弱性は公開の Issue に書かず、[SECURITY.md](.github/SECURITY.md) の方法で報告してください。
+Open an [issue](https://github.com/rotejin/Keshin2D/issues/new/choose) and pick a template. [SUPPORT.md](.github/SUPPORT.md) lists what to include. Do not report vulnerabilities in public issues; follow [SECURITY.md](.github/SECURITY.md).
 
-そのほかの作者への連絡は、X（[@rotejin](https://x.com/rotejin)）へどうぞ。
+For anything else, contact the author on X: [@rotejin](https://x.com/rotejin).
 
-## プライバシー
+## Privacy
 
-- **Web カメラ**: 顔の追跡に MediaPipe（Google）を使います。同梱してあるので（`vendor/mediapipe/`）、インターネットにつながっていなくても使えます。カメラの映像は、ブラウザの中だけで使い、録画も送信もしません。
-- **マイク**: ブラウザの中で、音の大きさと母音を調べるだけです。録音も送信もしません。
-- ビューアは、外へ通信しません。調整した値と配置は、手元のブラウザに保存します。
-- 「合図」（`cue=1`）を使うときだけ、画面が、手元の表示用のサーバー（`127.0.0.1`）とつながったままになります。これも、PC の外へは出ません（`--lan` を付けて起動したときは、同じネットワークの中から、このフォルダの中身と合図の入口に届きます）。
+- **Webcam**: face tracking uses MediaPipe (by Google). It is bundled in `vendor/mediapipe/`, so it works without an internet connection. Camera frames are used only inside the browser and are never recorded or uploaded.
+- **Microphone**: only the volume and the vowel are detected, inside the browser. Audio is never recorded or uploaded.
+- The viewer makes no outside network connections. Tuning values and the placement are saved in your browser.
+- Only when you use cues (`cue=1`), the screen keeps a connection open to the local server on your own computer (`127.0.0.1`). This does not leave your computer either (when started with `--lan`, the contents of this folder and the cue endpoint can be reached from the same local network).
 
-## 分かっている課題
+## Known issues
 
-- チワちゃんは、斜め下いっぱいを向くと、奥の目が、顔の輪郭を少しまたぎます（髪があると、輪郭の所で切れて見えます）。
-- クラゲちゃんは、斜め上を向くと、手前の耳が、大きく見えます。
-- Web カメラの追跡と、マイクの口パクは、テスト用の映像と音で動くことまでは確かめています。実際の顔と声での当たり具合は、まだ十分に確かめていません。
-- モデルごとの、直していない所・確かめていない所は、`partsgen/chars/<名前>/NOTES.md` の終わりの方に書いてあります。
+- chiwa: when looking fully down and to the side, the far eye slightly crosses the outline of the face (with hair it looks cut off at the outline).
+- kurage02: when looking up and to the side, the near ear looks large.
+- Webcam tracking and microphone lip sync are confirmed to work with test video and audio only. How well they follow a real face and voice is not yet tested enough.
+- What has not been fixed or checked for each model is listed near the end of `partsgen/chars/<name>/NOTES.md`.
 
-## 名前について
+## About the name
 
-「化身（けしん）」は、英語の avatar（アバター）の、もとの意味の訳語です。Keshin2D は、Live2D 社の製品ではありません。Live2D のモデルは、読み込めません（モデルは、このリポジトリの形式の `model.json` と、パーツの PNG です）。また、OpenAI・Anthropic・Google の公式ツールではありません。
+化身 (keshin) is the Japanese word that the English "avatar" originally translates. Keshin2D is not a product of Live2D Inc., and it cannot load Live2D models (a model here is a `model.json` in this repository's own format plus PNG parts). It is not an official tool of OpenAI, Anthropic or Google either.
 
-## ライセンス
+## License
 
-- [MIT License](LICENSE)。プログラム（`js/`・`tools/`・`partsgen/` ほか）も、同梱のモデル `kurage02`・`chiwa`・`chibi`・`chibi_kurage`（`models/` の絵と `model.json`）、手の絵（`hands/`）、`docs/images/` の絵も、同じ MIT です（`vendor/mediapipe/` に同梱した MediaPipe だけは、Apache License 2.0）。同梱のモデルを、自分のアバターとして使う・改変する・配信や営利に使うことも、MIT の条件（著作権表示とライセンス文を残す）で自由です。
-- 使わせてもらっている物と、そのライセンス: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- [MIT License](LICENSE). The code (`js/`, `tools/`, `partsgen/` and the rest), the bundled models `kurage02`, `chiwa`, `chibi` and `chibi_kurage` (the images and `model.json` under `models/`), the hand artwork in `hands/` and the pictures in `docs/images/` are all MIT. Only the MediaPipe files bundled in `vendor/mediapipe/` are Apache License 2.0. You may use a bundled model as your own avatar, modify it, and use it in streams or commercially, under the MIT terms (keep the copyright notice and the license text).
+- Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
-自分の絵から作ったキャラクターは、あなたのものです（元の絵の権利と、画像生成サービスの規約に従ってください）。
-
-## English
-
-The full English guide is in [README.en.md](README.en.md).
+A character you build from your own picture is yours (subject to the rights in your source picture and the terms of the image generator you used).

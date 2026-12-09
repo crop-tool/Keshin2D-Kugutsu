@@ -20,6 +20,7 @@
 指示文（hair_key.txt・hair_design_<部分>.txt）の中の {OUT} は、保存させる名前（key_1・design_front など）に置き換えて渡す。指示文には、
 保存する名前を {OUT}.png と書いておく（key は、同じ指示文で 2 案を描かせるので、名前を固定で書くと 2 枚目が保存されない）。
 作業フォルダは <キャラの作業フォルダ>/hair（src: 描かせた絵、grp: 目印、locks: 出来上がり）。作業フォルダの置き場所は kenv.py（環境変数 KESHIN2D_WORK で変えられる）。
+描かせる先は、既定で Codex。partsgen/forge.json か環境変数 KESHIN2D_IMAGEGEN=forge があれば、Forge（imagegen.py・partsgen/FORGE.md）。
 """
 import sys, os, json, glob, shutil, subprocess, threading, time
 import numpy as np, cv2
@@ -34,6 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PARTSGEN = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import kenv
+import imagegen          # 描かせる先（既定は Codex。partsgen/forge.json か KESHIN2D_IMAGEGEN=forge のときだけ Forge。FORGE.md）
 CODEX = os.path.join(HERE, 'codex')
 PAL = {'red': (240, 20, 20), 'orange': (255, 130, 0), 'yellow': (255, 255, 0), 'lime': (170, 240, 20), 'green': (0, 170, 50),
        'cyan': (60, 210, 255), 'blue': (0, 60, 240), 'purple': (150, 30, 230), 'pink': (255, 140, 200), 'brown': (140, 90, 50),
@@ -108,12 +110,15 @@ def on_gray(path):
 
 
 def run_jobs(c, jobs, par=4):
-    """jobs: [(出力の名前, 指示文, {渡す名前: PIL の絵})]。同時に par 個まで。出来た絵は hair/src/<名前>.png"""
+    """jobs: [(出力の名前, 指示文, {渡す名前: PIL の絵}[, 指示文のファイル])]。同時に par 個まで。出来た絵は hair/src/<名前>.png。
+    指示文のファイルは、Forge に描かせるとき、Forge 用の書き直し（同じフォルダの forge/）を探すのに使う"""
     if os.environ.get('HAIR_ONLY'):                 # HAIR_ONLY=front_in_1,back_in_0: その絵だけ描き直す
         jobs = [j_ for j_ in jobs if j_[0] in os.environ['HAIR_ONLY'].split(',')]
-    exe = codex_exe(); res = {}; sem = threading.Semaphore(par)
+    exe = None if imagegen.configured() else codex_exe(); res = {}; sem = threading.Semaphore(par)
+    if exe is None and imagegen.codex_needed([(j_[0], j_[0]) for j_ in jobs]):
+        exe = codex_exe()
 
-    def one(name, prompt, ins):
+    def one(name, prompt, ins, src=None):
         with sem:
             job = os.path.join(c.hd, 'jobs', name)
             shutil.rmtree(job, ignore_errors=True); os.makedirs(job)
@@ -122,12 +127,15 @@ def run_jobs(c, jobs, par=4):
                 im.save(os.path.join(job, nm + '.png')); args += ['-i', nm + '.png']
             open(os.path.join(job, 'prompt.txt'), 'w', encoding='utf-8').write(prompt)
             t0 = time.time()
-            try:
-                with open(os.path.join(job, 'out.txt'), 'wb') as log:
-                    subprocess.run([exe, 'exec', '--skip-git-repo-check', '-s', 'workspace-write', '-C', job] + args + ['-'],
-                                   input=prompt.encode('utf-8'), stdout=log, stderr=subprocess.STDOUT, cwd=job, timeout=420)
-            except subprocess.TimeoutExpired:
-                pass
+            if imagegen.backend_for(name, name) == 'forge':
+                imagegen.forge_generate(job, name, list(ins), prompt, prompt_src=src, subs={'OUT': name}, job_id=name, chardir=c.chardir)
+            else:
+                try:
+                    with open(os.path.join(job, 'out.txt'), 'wb') as log:
+                        subprocess.run([exe, 'exec', '--skip-git-repo-check', '-s', 'workspace-write', '-C', job] + args + ['-'],
+                                       input=prompt.encode('utf-8'), stdout=log, stderr=subprocess.STDOUT, cwd=job, timeout=420)
+                except subprocess.TimeoutExpired:
+                    pass
             got = os.path.join(job, name + '.png')
             if os.path.isfile(got):
                 dst = c.src(name)
@@ -147,8 +155,8 @@ def run_jobs(c, jobs, par=4):
     th = [threading.Thread(target=one, args=j) for j in jobs]
     for t in th: t.start()
     for t in th: t.join()
-    for name, _, _ in jobs:
-        print('%-16s %s' % (name, res.get(name)))
+    for j_ in jobs:
+        print('%-16s %s' % (j_[0], res.get(j_[0])))
     print('緑の背景に重ねた確認画像:', os.path.join(c.hd, '_check'))
 
 
@@ -176,7 +184,7 @@ def design(c, part):
         cv = Image.new('RGB', (int(round((pb[2] - pb[0]) * sc)), int(round((pb[3] - pb[1]) * sc))), c.ref_bg)
         cv.paste(k, (int(round((kb[0] - pb[0]) * sc)), int(round((kb[1] - pb[1]) * sc))))
         ins['key'] = cv.resize(ins['hair'].size, Image.LANCZOS)
-    run_jobs(c, [(name, prompt, ins)])
+    run_jobs(c, [(name, prompt, ins, pr)])
 
 
 def key(c, part):
@@ -192,7 +200,7 @@ def key(c, part):
     if '{OUT}' not in pr:
         sys.exit('hair_key.txt に {OUT} がありません。保存する名前を {OUT}.png と書いてください（同じ指示文で、案を key_1・key_2 … と描かせます）')
     chara = c.crop('00_base', 'back', c.ref_bg)
-    run_jobs(c, [('key_%d' % (i + 1), pr.replace('{OUT}', 'key_%d' % (i + 1)), {'chara': chara}) for i in range(int(os.environ.get('HAIR_KEY_N', 2)))])
+    run_jobs(c, [('key_%d' % (i + 1), pr.replace('{OUT}', 'key_%d' % (i + 1)), {'chara': chara}, kp) for i in range(int(os.environ.get('HAIR_KEY_N', 2)))])
 
 
 def hmap(c, part):

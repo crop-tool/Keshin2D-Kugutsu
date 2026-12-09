@@ -2,8 +2,10 @@
 """キャラクター画像 1 枚から、動かせるモデルを作るまでの各段階を実行する。
 
   pipeline.py check                        キャラを作るのに要るもの（Python のライブラリ・Node.js・Chrome・Codex CLI・Real-ESRGAN）がそろっているか
+  pipeline.py forge-check                  Forge（画像生成を手元の PC で行うとき。partsgen/FORGE.md）に届くか・設定のモデルがあるか。モデルの一覧も出す
   pipeline.py install-upscaler             拡大に使う Real-ESRGAN を、配布元から取ってきて置く（1 回だけ。約 50MB。upscale.py --install）
-  pipeline.py draw    <キャラ名> <番号>...     Codex CLI に絵を描かせる（複数指定すると同時に走らせる）
+  pipeline.py draw    <キャラ名> <番号>...     Codex CLI に絵を描かせる（複数指定すると同時に走らせる）。
+                                           partsgen/forge.json か環境変数 KESHIN2D_IMAGEGEN=forge があれば、Forge に描かせる（imagegen.py）
   pipeline.py upscale <キャラ名>               作業フォルダの絵を 3 倍に拡大する（Real-ESRGAN）
   pipeline.py place   <キャラ名> [番号...]     追加で描かせた絵（揺れ物など。char.json の extras）を、もとの絵の中の位置へ置く
   pipeline.py face    <キャラ名>               髪なしの絵から、顔・目・耳を切り出す
@@ -33,6 +35,7 @@ ROOT = os.path.dirname(PARTSGEN)            # Keshin2D
 PY = [sys.executable, "-I"]
 sys.path.insert(0, HERE)
 import kenv
+import imagegen
 
 # モデルの名前に使える文字。ビューアの ?model= と同じ（ほかの文字は、ビューアが取り除くので、開けない）
 MODEL_NAME_RE = re.compile(r"[A-Za-z0-9_-]+")
@@ -291,20 +294,26 @@ def draw_one(o, exe, n, res):
         shutil.copy(src, os.path.join(job, name + ".png")); args += ["-i", name + ".png"]
     open(os.path.join(job, "prompt.txt"), "w", encoding="utf-8", newline="\n").write(prompt)     # 渡した指示文（記録用）
     t0 = time.time(); note = ""
-    try:
-        with open(os.path.join(job, "out.txt"), "wb") as log:
-            subprocess.run([exe, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", job] + args + ["-"],
-                           input=prompt.encode("utf-8"), stdout=log, stderr=subprocess.STDOUT, cwd=job, timeout=o.timeout)
-    except subprocess.TimeoutExpired:
-        note = "（%d 秒で打ち切り）" % o.timeout
     got = os.path.join(job, out + ".png")
-    if not os.path.isfile(got):
-        # 打ち切られても、描けた絵が Codex 側に残っていることがある
-        c = [p for p in glob.glob(os.path.join(os.path.expanduser("~"), ".codex", "generated_images", "**", "*.png"), recursive=True) if os.path.getmtime(p) >= t0]
-        if len(c) == 1 and len(res["_ns"]) == 1:
-            shutil.copy(c[0], got); note += "（Codex 側に残っていた絵を使った）"
-        elif c:
-            note += "（Codex 側に %d 枚残っています。見て選んでください: %s）" % (len(c), os.path.dirname(c[0]))
+    if imagegen.backend_for(n, out) == "forge":
+        # Forge に描かせる（partsgen/forge.json か KESHIN2D_IMAGEGEN=forge のときだけ。imagegen.py・FORGE.md）。
+        # 見本と同じ位置に描かせる絵（SQUARE でない番号）は、基準と同じ 1024×1536
+        _, note = imagegen.forge_generate(job, out, list(ins), prompt, prompt_src=pr, subs={"OUT": out},
+                                          size=None if n in SQUARE else (1024, 1536), job_id=n, chardir=o.chardir)
+    else:
+        try:
+            with open(os.path.join(job, "out.txt"), "wb") as log:
+                subprocess.run([exe, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", job] + args + ["-"],
+                               input=prompt.encode("utf-8"), stdout=log, stderr=subprocess.STDOUT, cwd=job, timeout=o.timeout)
+        except subprocess.TimeoutExpired:
+            note = "（%d 秒で打ち切り）" % o.timeout
+        if not os.path.isfile(got):
+            # 打ち切られても、描けた絵が Codex 側に残っていることがある
+            c = [p for p in glob.glob(os.path.join(os.path.expanduser("~"), ".codex", "generated_images", "**", "*.png"), recursive=True) if os.path.getmtime(p) >= t0]
+            if len(c) == 1 and len(res["_ns"]) == 1:
+                shutil.copy(c[0], got); note += "（Codex 側に残っていた絵を使った）"
+            elif c:
+                note += "（Codex 側に %d 枚残っています。見て選んでください: %s）" % (len(c), os.path.dirname(c[0]))
     if os.path.isfile(got):
         old = os.path.join(o.work, out + ".png")
         if os.path.isfile(old):                       # やり直しのときは、前の絵を残す
@@ -323,11 +332,13 @@ def draw_one(o, exe, n, res):
 
 
 def draw(o):
-    exe = codex_exe()
+    exe = None if imagegen.configured() else codex_exe()
     ns = o.args
     for n in ns:
         if n not in JOBS:
             sys.exit("知らない番号です: %s（%s）" % (n, " ".join(JOBS)))
+    if exe is None and imagegen.codex_needed([(n, JOBS[n][0]) for n in ns]):
+        exe = codex_exe()                            # Forge の設定があっても、Codex に描かせる絵（forge.json の jobs で "backend": "codex"）がある
     if any(JOBS[n][1].get("eye") == "_eye_ref" for n in ns):
         eye_ref(o)
     if any(JOBS[n][1].get("eye") == "_eyec_ref" for n in ns):
@@ -533,14 +544,17 @@ def check(o):
     chrome = out.strip().splitlines()[-1] if rc == 0 and out.strip() else ""
     say(bool(chrome), "Chrome / Edge: " + (chrome or "見つかりません → 環境変数 AVATAR_CHROME に実行ファイルを指定"))
     exe = kenv.codex_exe()
+    need_codex = imagegen.codex_needed()             # Forge だけで描かせる設定なら、Codex は無くてよい（設定が無ければ、前と同じく要る）
     if exe:
         try:
             rc, out = run([exe, "--version"])
         except OSError as e:
             rc, out = 1, str(e)
-        say(rc == 0, "Codex CLI: %s（%s）" % (exe, out.strip().splitlines()[-1] if out.strip() else "版が分かりません"))
+        say(rc == 0, "Codex CLI: %s（%s）" % (exe, out.strip().splitlines()[-1] if out.strip() else "版が分かりません"), need_codex)
     else:
-        say(False, "Codex CLI が見つかりません → 環境変数 CODEX_EXE に codex の実行ファイルを指定（画像生成ができるもの）")
+        say(False, "Codex CLI が見つかりません → 環境変数 CODEX_EXE に codex の実行ファイルを指定（画像生成ができるもの）", need_codex)
+    if imagegen.forge_used():
+        imagegen.check(lambda ok, text: say(ok, "Forge: " + text), verbose=False)       # くわしくは pipeline.py forge-check
     work, why = kenv.work_base_info()
     say(bool(work), "作業フォルダの置き場所: %s（%s）" % (work, why) if work else why)
     try:
@@ -560,9 +574,14 @@ def install_upscaler(o):
     sys.exit(0)
 
 
+def forge_check(o):
+    """Forge（手元の画像生成。partsgen/FORGE.md）に届くか・設定のモデルがあるかを確かめ、モデルの一覧を出す"""
+    sys.exit(0 if imagegen.check(verbose=True) else 1)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["check", "install-upscaler", "draw", "upscale", "place", "face", "model", "shots", "audit", "fidelity", "status"])
+    ap.add_argument("cmd", choices=["check", "forge-check", "install-upscaler", "draw", "upscale", "place", "face", "model", "shots", "audit", "fidelity", "status"])
     ap.add_argument("char", nargs="?")
     ap.add_argument("args", nargs="*")
     ap.add_argument("--work", help="キャラ 1 体の作業フォルダ（英数字だけのパス）。置き場所ごと変えるのは、環境変数 KESHIN2D_WORK")
@@ -573,6 +592,8 @@ if __name__ == "__main__":
         check(o)
     if o.cmd == "install-upscaler":
         install_upscaler(o)
+    if o.cmd == "forge-check":
+        forge_check(o)
     if not o.char:
         ap.error("キャラ名を指定してください（例: pipeline.py %s mychara）" % o.cmd)
     setup(o)

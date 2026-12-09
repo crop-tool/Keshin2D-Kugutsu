@@ -1,0 +1,17 @@
+{
+  "workflow": "qwen-edit-refs.json",
+  "url": "http://192.168.86.11:6900",
+  "timeout": 1800,
+  "images": { "image": [["4", "image"]], "ref1": [["14", "image"]], "ref2": [["15", "image"]] },
+  "values": {
+    "prompt": [["5", "prompt"]],
+    "negative": [["6", "prompt"]],
+    "seed": [["11", "seed"]],
+    "steps": [["11", "steps"]],
+    "cfg": [["11", "cfg"]],
+    "prefix": [["13", "filename_prefix"]]
+  },
+  "defaults": { "seed": -1, "prefix": "chargen/{out}_{run}" },
+  "outputs": ["13"],
+  "layers": { "13": "result" }
+}

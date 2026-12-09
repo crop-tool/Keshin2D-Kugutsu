@@ -3,6 +3,12 @@
 このプロジェクトの主な変更を記録します。
 All notable changes to this project are recorded here.
 
+## [Unreleased]
+
+### 足した物 / Added
+
+- **パネルの英語の表示。** パネルのいちばん上の「EN」で、パネルと `remote.html` の文字を英語にする（「JA」で日本語に戻る。ブラウザに保存）。URL の `lang=en` でも。変わるのは画面の文字だけで、表情の名前など、コードが使う日本語は変えない。初めは、ブラウザの言語に合わせる（日本語以外のブラウザでは英語。`js/i18n.js`）。 / An English panel: **EN** at the top of the panel switches the panel and `remote.html` to English (**JA** switches back; saved in the browser), as does `lang=en` in the URL. Only on-screen text changes; the Japanese names the code uses (expression names and so on) stay. It starts in the browser's language: English unless the browser is Japanese (`js/i18n.js`).
+
 ## [0.2.0] - 2026-12-05
 
 最初の公開版のあとで、足した物と、直した所です。 / Additions and fixes since the first release.

@@ -12,6 +12,11 @@ prompts/（このフォルダには無い。chars/<キャラ名>/prompts/ を作
   - 揺れ物・飾り（40 以降）の手本は、chars/kurage02/prompts/prompt_40〜49。
     頭の上の、動物の耳（ケモ耳）の手本は、このフォルダの prompt_example_kemomimi.txt（WORKFLOW.md の「揺れ物」の章の「ケモ耳」）。
 
+forge_example/（Codex の代わりに、手元の Forge の SDXL で描かせるときだけ。partsgen/FORGE.md）:
+  - SDXL は、日本語の指示文を読めないので、絵ごとに「レシピ」（塗り直す所のマスクと、英語のタグ）を書く。
+    chars/<キャラ名>/prompts/forge/<出力の名前>.json に置く（例 01_base_nohair.json・62_mouth_sheet.json）。descriptors.txt は、キャラの特徴のタグ（目の色を必ず入れる）。
+  - ここの物は、手本（chiwa の絵で試した値）。マスクと範囲は、キャラごとに置き直す。
+
 中身は、今の作り方（kurage02 と同じ。目と口はキーの形、向きの上限は広く）の値:
   - tune: 向きの上限 30・16・28・25、lash・browBounce・faceFit・mouthFit・eyeFit・headTilt・faceDown が 1
   - params.browShow、browAmp、lashOver 0、lidShadow

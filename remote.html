@@ -24,9 +24,13 @@
   input[type=number] { font: inherit; width: 84px; padding: 8px; border-radius: 9px; border: 1px solid var(--line); background: #2c2f3a; color: var(--text); }
   .note { color: var(--sub); font-size: 12px; margin-top: 8px; }
   code { background: #2c2f3a; padding: 1px 5px; border-radius: 5px; }
+  #lang { float: right; min-width: 0; padding: 4px 10px; font-size: 13px; }
 </style>
+<!-- 表示の言語（js/i18n.js） -->
+<script src="js/i18n.js"></script>
 </head>
 <body>
+<button id="lang" data-lang-toggle data-i18n-skip lang="en" title="Switch to English（英語に切り替える）">EN</button>
 <h1>Keshin2D の合図</h1>
 <div class="st" id="st">ボタンを押すと、ビューアの画面（URL に cue=1）が動きます。</div>
 

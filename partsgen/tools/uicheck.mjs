@@ -105,7 +105,7 @@ const dragSlider = async (labelExpr, to) => {
   return ev(`(() => { const g = ${labelExpr}; return g.querySelector('input').value + '（' + g.lastElementChild.textContent + '）'; })()`);
 };
 const labelOf = (rootSel, re) => `[...document.querySelectorAll(${JSON.stringify(rootSel + ' label.sl')})].find((l) => l.getClientRects().length && ${re}.test(l.textContent))`;
-const pageUrl = (more) => `http://127.0.0.1:${port}/index.html?model=${model}&hair=1${more ? '&' + more : ''}${extra ? '&' + extra : ''}`;
+const pageUrl = (more) => `http://127.0.0.1:${port}/index.html?model=${model}&hair=1${/(^|&)lang=/.test(extra) ? '' : '&lang=ja'}${more ? '&' + more : ''}${extra ? '&' + extra : ''}`;   // ボタンを日本語の文字で探すので、lang=ja
 const waitReady = async () => { let ready = false; for (let i = 0; i < 80 && !ready; i++) { await sleep(500); ready = await ev('window.__ready === true').catch(() => false); } return ready; };
 
 try {

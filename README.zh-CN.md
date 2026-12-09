@@ -1,8 +1,11 @@
 # Keshin2D（化身 2D）
 
-<p align="center"><a href="README.md">日本語</a> | <a href="README.en.md">English</a> | <strong>简体中文</strong></p>
+<p align="center"><a href="README.jp.md">日本語</a> | <a href="README.md">English</a> | <strong>简体中文</strong></p>
 
 <p align="center"><strong>让角色立绘在浏览器里动起来的 2D 虚拟形象。只用一张立绘，也能做出自己角色的模型。</strong></p>
+<p align="center"><strong>A 2D avatar that runs in your browser, with tools to build your own.</strong></p>
+
+<p align="center">Fork notice: Work in progress. Based on [rotejin/Keshin2D](https://github.com/rotejin/Keshin2D/) This fork adds a selectable English overlay for the UI (js/i18n.js, EN/JA in the panel) and local image generation for character building — see partsgen/FORGE.md and the in-progress chargen/ folder. Upstream README below</p>
 
 <p align="center">
   <a href="https://github.com/rotejin/Keshin2D/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/rotejin/Keshin2D/actions/workflows/ci.yml/badge.svg"></a>
@@ -25,7 +28,7 @@ Keshin2D 把拆成部件的角色图用 WebGL2 做网格变形，每一帧绘制
 
 **▶ 在浏览器里试用：<https://rotejin.github.io/Keshin2D/>**（无需安装。可以在面板顶部的下拉框里切换模型）
 
-操作面板和制作角色的文档都是日文。本页会说明各个控件的作用，并保留按钮上的日文原文，方便对照。本页译自日文版 [README.md](README.md)，内容如有出入，以日文版为准。
+操作面板跟随浏览器语言（浏览器为日文时显示日文，否则显示英文），可用面板顶部的 EN / JA 切换（会记住选择）。制作角色的文档是日文。本页会说明各个控件的作用，并保留按钮上的日文原文，方便对照。本页译自日文版 [README.md](README.md)，内容如有出入，以日文版为准。
 
 ## 需要什么
 
@@ -97,6 +100,7 @@ chiwa 是一边做，一边修正工具和流程文档完成的（记录：[part
 | 操作（面板上的文字） | 内容 |
 |---|---|
 | 模型下拉框（最上面） | 切换模型（附带的模型和自己做的模型） |
+| EN / JA（最上面） | 在英文和日文之间切换面板（一开始跟随浏览器语言）。只改变画面上的文字。选择会保存在浏览器里，对 `remote.html` 也有效 |
 | 動かし方（操控方式） | マウス = 看向鼠标光标，カメラ = 用摄像头跟随你的脸，おまかせ = 循环播放约 14 秒的独角戏。按下 マウス 时，表情也会恢复为通常 |
 | マイクで口パク（麦克风口型同步） | 让嘴随你的声音开合，嘴形会随元音（あいうえお）变化。右边显示音量。如果说话时音量条只伸出一点、嘴张得很小，就调高正下方的 マイクの感度（麦克风灵敏度） |
 | 口パクデモ（口型演示） | 不出声，演示说话时的嘴 |
@@ -169,6 +173,7 @@ http://127.0.0.1:8770/index.html?model=kurage02&ui=0&bg=transparent
 | `chibi` | `chibi=1` | 从 Q 版开始（用于能变身的模型） |
 | `twin` | `twin=0` | 不使用变身（不读取 Q 版模型） |
 | `hands` | `hands=0` | 不使用手（不读取手部的图） |
+| `lang` | `lang=en` | 面板语言（`ja` 或 `en`）。只对这个页面有效，不改变已保存的选择 |
 
 另外，キャラを作る人向け 里的滑块项目，也可以用名称指定（例如 `yawMax=25`。名称见 `js/avatar.js` 里的 `PARAMS` 和 `TUNE`）。一次传入全部调整值的 `set=`，由「OBS 用の URL をコピー」按钮生成。
 
@@ -222,12 +227,14 @@ http://127.0.0.1:8770/index.html?model=kurage02&ui=0&bg=transparent
 | `js/twin.js` | 变身成 Q 版 |
 | `js/toon.js` | 配合表情出现的汗滴、怒气符号等小图（漫画符号）。调高 キャラを作る人向け 里的 カートゥーン度（卡通度）时才会出现（默认值为 0，即不出现） |
 | `js/clip.js` | 在演出里插入视频的机制（只对放了 `clips/<名称>/clips.json` 的模型有效。附带的模型没有使用） |
+| `js/i18n.js` | 面板和 `remote.html` 的英文显示（EN 按钮）。表里没有的文字仍显示日文 |
 | `remote.html` | 发送指令用的遥控页面 |
 | `models/<名称>/` | 模型（`model.json` 和 `parts/*.png`）。附带的是 `kurage02`、`chiwa`，以及变身用的 Q 版 `chibi_kurage`、`chibi` |
 | `models/index.json` | 面板的模型下拉框里显示的模型列表（用 `tools/serve.py` 打开时，自己做的模型也会自动加进去） |
 | `tools/serve.py` | 用于显示的本地服务器（`start.bat`、`start.sh` 使用它） |
 | `tools/check_repo.py` | 检查仓库内容是否齐全 |
 | `vendor/mediapipe/` | 摄像头的脸部追踪（MediaPipe Tasks Vision 0.10.14 和 Face Landmarker 模型。`SHASUMS256.txt` 里是获取时的校验和） |
+| `chargen/` | 角色生成器（开发中）：生成部件时使用的固定布局 |
 | `partsgen/` | 制作新角色的工具和流程文档。`partsgen/chars/` 里是附带模型的设置、提示词和记录 |
 | `docs/images/` | 本说明使用的图 |
 
@@ -271,7 +278,7 @@ http://127.0.0.1:8770/index.html?model=kurage02&ui=0&bg=transparent
 
 ### 在 Linux 上，面板的文字变成 □
 
-没有安装日文字体。请安装 Noto Sans CJK 等日文字体（Ubuntu、Debian 用 `sudo apt install fonts-noto-cjk`）。图和动作不受影响。
+没有安装日文字体。请安装 Noto Sans CJK 等日文字体（Ubuntu、Debian 用 `sudo apt install fonts-noto-cjk`）。图和动作不受影响。也可以按面板顶部的 EN，改用英文显示。
 
 ## 更新到新版本
 

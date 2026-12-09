@@ -35,6 +35,7 @@
 | もの | 用途 | 備考 |
 |---|---|---|
 | Codex CLI（画像生成ができるもの） | 絵を描かせる | 次の順で探す: 環境変数 `CODEX_EXE` → Codex アプリ（Windows）同梱の `%LOCALAPPDATA%\OpenAI\Codex\bin\<ハッシュ>\codex.exe` → `PATH` の `codex`。作った時点では、npm 版と `~/.local/bin` 版は画像生成が動かなかった（版によって変わりうる） |
+| （代わりに）Forge | 絵を、手元の PC の画像生成（Stable Diffusion WebUI Forge の API）で描かせる | 設定したときだけ（`partsgen/forge.json` か、環境変数 `KESHIN2D_IMAGEGEN=forge`）。絵ごとに、Codex と分けられる。SDXL で描かせる絵は、絵ごとのレシピ（塗り直す所のマスクと、英語のタグ。`chars/<キャラ名>/prompts/forge/<出力の名前>.json`。手本は `chars/_template/forge_example/`）が要る。透過は、元の絵の透過を戻すか、単色の背景を描かせて切り抜く。質は、絵によって Codex に届かない。`FORGE.md`（英語） |
 | Real-ESRGAN（`realesrgan-ncnn-vulkan`） | 3 倍に拡大 | `PY install-upscaler` で、配布元から取ってきて置ける（約 50MB。1 回だけ）。手で置くときは `UPSCALER.md`。Photoshop は要らない |
 | Python 3.10 以上（`.venv` を作る） | 切り出し、書き出し | `numpy`・`opencv-python`・`pillow`（`tools/requirements.txt`）。`-I` を付けて実行する |
 | Node.js 22 以上 | 確認の撮影（`shoot.mjs` ほか） | 追加のパッケージは要らない |
@@ -61,6 +62,7 @@ Keshin2D/                       このリポジトリ
       hairdraw.py                髪を大きな房で作る（HD）。中で hairlocks.py・hairclumps.py を呼ぶ
       upscale.py                 3 倍に拡大（Real-ESRGAN）。--install で、Real-ESRGAN を取ってきて置く
       kenv.py                    PC ごとに違う場所の決め方（作業フォルダの置き場所・一時フォルダ・Codex CLI の探し方）。ほかの道具が読む
+      imagegen.py                絵を描かせる先（既定は Codex。設定したときだけ Forge。FORGE.md）。pipeline.py・hairdraw.py・handdraw.py が読む
       eye.py, build.py           顔・目・耳の切り出し（位置と大きさを知るため）
       keyshape.py                目と口の差分シート → キーの形（絵 + まぶた・口の線）
       build2.py                  モデルの書き出し（清書した絵を置く、表情差分を作る、キーの形をレイヤーにする）
@@ -108,9 +110,10 @@ Keshin2D/                       このリポジトリ
 | 実行 | 内容 |
 |---|---|
 | `PY check` | 要るもの（Python のライブラリ・Node.js・Chrome・Codex CLI・Real-ESRGAN・作業フォルダ）がそろっているかを出す |
+| `PY forge-check` | Forge で描かせるとき（`FORGE.md`）: Forge の API に届くか、`forge.json` のモデルがあるかを確かめ、Forge にあるモデルの一覧を出す |
 | `PY install-upscaler` | 拡大に使う Real-ESRGAN を、配布元から取ってきて、作業フォルダの置き場所の `_tools/` に置く（1 回だけ。約 50MB。チェックサムを確かめてから置く） |
 | `PY status <キャラ名>` | 作業フォルダの場所と、どの絵・どの指示文があるかを出す |
-| `PY draw <キャラ名> <番号>...` | Codex に描かせる。番号を並べると同時に走る（独立な絵は並べてよい）。1 枚 1〜2.5 分、7 分で打ち切り。やり直すと、前の絵は `_tries/` に残る。緑の背景に重ねた絵が `_check/` に出る |
+| `PY draw <キャラ名> <番号>...` | Codex に描かせる。番号を並べると同時に走る（独立な絵は並べてよい）。1 枚 1〜2.5 分、7 分で打ち切り。やり直すと、前の絵は `_tries/` に残る。緑の背景に重ねた絵が `_check/` に出る。`forge.json` があれば Forge に描かせる（1 枚ずつ。`FORGE.md`。Forge が出した、切り抜く前の絵は `_jobs/j<番号>/<名前>_raw.png`） |
 | `PY upscale <キャラ名>` | まだ拡大していない絵を 3 倍にする（大きく描かせた絵は拡大しない） |
 | `PY fidelity <キャラ名> [モデル名 または key]` | 元の絵・`00_base`・モデルの正面を、同じ大きさで並べる（`_check/fidelity.png`）。モデルがまだ無ければ、元の絵と `00_base` だけ。`key` と書くと、髪のキービジュアルの案を並べる。**先に、`char.json` に、頭の範囲 `src_face_box`（元の絵）と `base_face_box`（`00_base`）を書く**（段階 1。書かないと、元の絵は全体のまま、`00_base` は、ひな形の値で切り出される） |
 | `PY place <キャラ名> [番号...]` | 追加で描かせた絵（揺れ物など。`char.json` の `extras`）を、もとの絵の中の位置へ置く。番号を書かなければ、描けている絵を全部（キーの形のシート = `"sheet": true` の絵は除く）。確認画像は `_check/p_<番号>.png` |

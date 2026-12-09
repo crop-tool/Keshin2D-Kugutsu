@@ -46,6 +46,7 @@
   button.ghost { background: transparent; border-color: transparent; color: var(--dim); padding: 3px 8px; }
   button.ghost:hover { background: var(--btn); color: var(--text); }
   button.wide { width: 100%; }
+  #lang { padding: 3px 4px; font-size: 12px; }
   kbd { font: 10px/1 Consolas, monospace; color: var(--dim); border: 1px solid var(--line2); border-radius: 4px; padding: 1px 4px; margin-left: 5px; }
   button.on kbd { color: #dfe6ff; border-color: rgba(255, 255, 255, .45); }
 
@@ -118,6 +119,8 @@
   body.noui #ui, body.noui #cam { display: none !important; }
   body.noui.peek:not(.pure) #showui { display: block; }
 </style>
+<!-- 表示の言語（js/i18n.js） -->
+<script src="js/i18n.js"></script>
 </head>
 <body class="bg-room">
 <canvas id="view"></canvas>
@@ -126,6 +129,7 @@
   <div class="uihead">
     <span class="brand">Keshin2D<small id="modelname"></small></span>
     <select id="modelsel" title="モデルを切り替えます" hidden></select>
+    <button id="lang" class="ghost" data-lang-toggle data-i18n-skip lang="en" title="Switch to English（英語に切り替える）">EN</button>
     <button id="hide" class="ghost" title="パネルを隠す（H キーでも切り替え）">隠す ✕</button>
   </div>
 

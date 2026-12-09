@@ -1,0 +1,31 @@
+{
+  "slots": [
+    { "id": "00_base", "frame": "bust", "from": ["template:base"], "pick": true },
+    { "id": "01_base_nohair", "frame": "bust", "from": ["00_base"] },
+    { "id": "30_iris_base", "frame": "iris_r", "from": ["01_base_nohair"] },
+    { "id": "31_eye_frame", "frame": "eye_r", "from": ["01_base_nohair"] },
+    { "id": "33_brow", "frame": "brow_r", "from": ["01_base_nohair"] },
+    { "id": "35_ear", "frame": "ear_r", "from": ["01_base_nohair"] },
+    { "id": "36_head", "frame": "head", "from": ["01_base_nohair"] },
+    { "id": "61_key_eye1", "frame": "eye_r", "from": ["01_base_nohair"], "sheet": "eye1", "pick": true },
+    { "id": "63_key_eye2", "frame": "eye_r", "from": ["01_base_nohair"], "sheet": "eye2", "pick": true },
+    { "id": "62_mouth_sheet", "frame": "mouth", "from": ["01_base_nohair"], "sheet": "mouth1", "pick": true },
+    { "id": "64_mouth_sheet2", "frame": "mouth", "from": ["01_base_nohair"], "sheet": "mouth2", "pick": true },
+    { "id": "hair_map", "frame": "bust", "from": ["00_base", "01_base_nohair"] },
+    { "id": "hair_inplace", "frame": "bust", "from": ["00_base", "hair_map"], "each": "lock" },
+    { "id": "hair_cap", "frame": "head", "from": ["00_base", "01_base_nohair"] },
+    { "id": "20_tears", "frame": "head", "from": ["01_base_nohair"] },
+    { "id": "21_sweat", "frame": "head", "from": ["01_base_nohair"] },
+    { "id": "22_iris_heart", "frame": "iris_r", "from": ["30_iris_base"] },
+    { "id": "23_iris_star", "frame": "iris_r", "from": ["30_iris_base"] },
+    { "id": "24_iris_swirl", "frame": "iris_r", "from": ["30_iris_base"] },
+    { "id": "25_iris_dark", "frame": "iris_r", "from": ["30_iris_base"] },
+    { "id": "26_tears_eye", "frame": "eye_r", "from": ["01_base_nohair"] }
+  ],
+  "sheets": {
+    "eye1": { "size": [1536, 1024], "grid": [3, 3], "keyshape": "eye", "cells": ["open", "o70", "o50", "o20", "closed", "smileNarrow", "wide", "sad", "smileClosed"] },
+    "eye2": { "size": [1536, 1024], "grid": [2, 2], "keyshape": "eye", "cells": ["-", "jito", "glare", "shut"] },
+    "mouth1": { "size": [1536, 1024], "grid": [3, 3], "keyshape": "mouth", "cells": ["closed", "a", "i", "u", "e", "o", "small", "laugh", "he"] },
+    "mouth2": { "size": [1536, 1024], "grid": [3, 3], "keyshape": "mouth", "cells": ["-", "omega", "wavy", "grin", "tri", "round", "smug", "pout", "square"] }
+  }
+}

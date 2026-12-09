@@ -15,6 +15,16 @@ Everything in this repository other than the items listed below is under the MIT
 
 The "iris bounce" in `js/avatar.js` (the post-blink squash-and-stretch curve, left/right eye offset, wet shimmer, and blink timing) is adapted from the formulas and constants in `app.js` of PuruPuru PNGTuber (Apache License 2.0). The code was rewritten for this engine; no images are used.
 
+### Keshin2D-Unlimited（全身の動き）
+
+- 元: https://github.com/sa2kiryo/Keshin2D-Unlimited （Copyright 2026 ろてじん、Copyright 2026 Kakko）
+- ライセンス: MIT License（全文は [LICENSES/MIT-Keshin2D-Unlimited.txt](LICENSES/MIT-Keshin2D-Unlimited.txt)）
+- 使った所: `js/avatar.js` の、揺れ物の型 `skirt`・`arm` と、その付け方、揺れ物の項目 `at`・`anchorY`・`lenPx`・`k2`・`c2`・`flow`・`turn`・`liftY`・`bendPow`、
+  全身のモデルの `bodyPivot`・`bodyY`・腰のゆれ（`tune.legSway`・`hipStatic`・`hipLean`・`legCurve`）・`legIK`、頭のばね `headSpring`（commit adfe117 の `js/physics.js`・`js/rig.js`・`js/rig_leg.js`・`js/render.js`・`js/avatar.js` から、このエンジンへ書き写した）。
+  絵（`usagi`・`akuma`）は、MIT ではないので、使っていません。
+
+The skirt/arm physics types, the full-body rig (`bodyPivot`, `bodyY`, hip sway, `legIK`) and `headSpring` in `js/avatar.js` are adapted from Keshin2D-Unlimited (MIT License, commit adfe117). Its bundled artwork is not MIT and is not included.
+
 ### MediaPipe Tasks Vision（Web カメラの顔の追跡）
 
 - 提供: Google（https://github.com/google-ai-edge/mediapipe）

@@ -41,4 +41,4 @@ Issue は誰でも見られます。スクリーンショットやファイル�
 
 ## English
 
-Support is best-effort. Please check [Troubleshooting](../README.en.md#troubleshooting) in the English README first, then open an [issue](https://github.com/rotejin/Keshin2D/issues/new/choose) with your operating system, browser and version, the model you used, how you opened it (`start.bat`, the demo page or OBS) and the steps to reproduce. Questions in English are welcome. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). For anything else, contact the author on X: [@rotejin](https://x.com/rotejin).
+Support is best-effort. Please check [Troubleshooting](../README.md#troubleshooting) in the English README first, then open an [issue](https://github.com/rotejin/Keshin2D/issues/new/choose) with your operating system, browser and version, the model you used, how you opened it (`start.bat`, the demo page or OBS) and the steps to reproduce. Questions in English are welcome. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). For anything else, contact the author on X: [@rotejin](https://x.com/rotejin).

@@ -3230,7 +3230,7 @@ const maskTex = gl.createTexture();
 const maskFbo = gl.createFramebuffer();
 const recvTex = SHADOWS.some((s) => s.recv) ? gl.createTexture() : null, recvFbo = recvTex ? gl.createFramebuffer() : null;   // 落ち影: 影が落ちる先の形
 function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const dpr = Math.min(devicePixelRatio || 1, 2, +q.get('dpr') || 2);   // URL の dpr=1 などで、描く細かさの上限を下げる（舞台・OBS 用。書かなければ 前と同じ = 2 まで）
   const w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));
   if (view.width === w && view.height === h) return;
   view.width = w; view.height = h;

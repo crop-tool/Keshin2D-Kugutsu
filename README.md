@@ -172,6 +172,7 @@ Add them after `index.html?`, joined with `&`.
 | `chibi` | `chibi=1` | Start in chibi form (for models that can transform) |
 | `twin` | `twin=0` | Turn the transformation off (the chibi model is not loaded) |
 | `hands` | `hands=0` | Turn the hands off (the hand artwork is not loaded) |
+| `puppet` | `puppet=1` | Let the page that embeds this one drive the character (for stage tools such as StageCraft). The character stops following its own mouse; the parent writes `window.__stage` (or posts `{ stage: {...} }`): `look: {x, y}` (−1 to 1, like the cursor position), `head: {yaw, pitch, roll}` (degrees, replaces the turn), `gaze: {x, y}` (eyes only), `vow: {a, i, u, e, o, vol}` (mouth from voice, 0 to 1; `null` closes it) and `expr` (an expression name). Blinking and idle motion keep running |
 | `lang` | `lang=en` | Panel language (`ja` or `en`) for this page only; the saved choice is not changed |
 
 The sliders under キャラを作る人向け can also be set by name (for example `yawMax=25`; the names are in `PARAMS` and `TUNE` in `js/avatar.js`). `set=`, which carries all tuning values, is produced by the OBS URL button.

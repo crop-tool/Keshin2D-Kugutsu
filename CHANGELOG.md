@@ -8,6 +8,7 @@ All notable changes to this project are recorded here.
 ### 足した物 / Added
 
 - **パネルの英語の表示。** パネルのいちばん上の「EN」で、パネルと `remote.html` の文字を英語にする（「JA」で日本語に戻る。ブラウザに保存）。URL の `lang=en` でも。変わるのは画面の文字だけで、表情の名前など、コードが使う日本語は変えない。初めは、ブラウザの言語に合わせる（日本語以外のブラウザでは英語。`js/i18n.js`）。 / An English panel: **EN** at the top of the panel switches the panel and `remote.html` to English (**JA** switches back; saved in the browser), as does `lang=en` in the URL. Only on-screen text changes; the Japanese names the code uses (expression names and so on) stay. It starts in the browser's language: English unless the browser is Japanese (`js/i18n.js`).
+- **舞台から動かす（URL の `puppet=1`）。** 重ねた親のページが、`window.__stage`（または postMessage）で、見る向き・顔の向き・目・声の口・表情を、毎コマ渡す。その間は、自分のマウスを追わない。書かなければ前と同じ。 / **Stage control (`puppet=1`).** An embedding page drives look direction, head turn, eyes, voice mouth and expression through `window.__stage` (or postMessage); the character stops following its own mouse. Without it, nothing changes.
 
 ## [0.2.0] - 2026-12-05
 

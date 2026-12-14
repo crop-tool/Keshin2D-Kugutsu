@@ -173,6 +173,7 @@ http://127.0.0.1:8770/index.html?model=kurage02&ui=0&bg=transparent
 | `chibi` | `chibi=1` | 从 Q 版开始（用于能变身的模型） |
 | `twin` | `twin=0` | 不使用变身（不读取 Q 版模型） |
 | `hands` | `hands=0` | 不使用手（不读取手部的图） |
+| `puppet` | `puppet=1` | 由嵌入本页的父页面（StageCraft 等舞台工具）驱动角色，角色不再跟随自身的鼠标。父页面写入 `window.__stage`（或用 postMessage 发送 `{ stage: {...} }`）：`look: {x, y}`（−1〜1，与鼠标位置含义相同）、`head: {yaw, pitch, roll}`（角度，替换朝向）、`gaze: {x, y}`（仅眼睛）、`vow: {a, i, u, e, o, vol}`（说话的嘴型，0〜1；`null` 时闭嘴）、`expr`（表情名）。眨眼和平时的晃动照常 |
 | `lang` | `lang=en` | 面板语言（`ja` 或 `en`）。只对这个页面有效，不改变已保存的选择 |
 
 另外，キャラを作る人向け 里的滑块项目，也可以用名称指定（例如 `yawMax=25`。名称见 `js/avatar.js` 里的 `PARAMS` 和 `TUNE`）。一次传入全部调整值的 `set=`，由「OBS 用の URL をコピー」按钮生成。

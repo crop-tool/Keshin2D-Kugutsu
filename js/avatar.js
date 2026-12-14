@@ -250,6 +250,12 @@ const MODEL_NAME = (q.get('model') || 'kurage02').replace(/[^A-Za-z0-9_\-]/g, ''
 const MODEL_DIR = 'models/' + MODEL_NAME;
 // 実験 51: チビキャラに 変身（js/twin.js）。この ページが、親の 上に 重ねた チビの 側（URL の twin=child）なら、入力は 親の 値（parent.__twin）を 読む。ふつうに 開いた ページでは null = 何もしない
 const TWP = q.get('twin') === 'child' ? (() => { try { return (parent !== window && parent.__twin) || null; } catch (e) { return null; } })() : null;
+// 実験 54: 舞台から 動かす（puppet=1）。値の 意味は、updateTargets の 前の stagePull を 見る
+const STAGE = q.get('puppet') === '1' ? (window.__stage = { look: { x: 0, y: 0 }, head: null, gaze: null, vow: null, expr: null }) : null;
+if (STAGE) addEventListener('message', (e) => {
+  if (e.source !== parent || !e.data || typeof e.data.stage !== 'object' || !e.data.stage) return;
+  for (const k of ['look', 'head', 'gaze', 'vow', 'expr']) if (k in e.data.stage) STAGE[k] = e.data.stage[k];
+});
 const model = await (await fetch(MODEL_DIR + '/model.json')).json();
 // モデルごとの調整の初期値（model.json の tune）。あれば既定値を置き換える。「調整を初期値に戻す」もこの値へ戻る
 // モデルごとの「表情・向き」の初期値（model.json の params。口の形・口の幅など）
@@ -3792,6 +3798,7 @@ let previewT0 = -1;   // 「ためしに動かす」を始めた時刻（秒。-
 const PREVIEW_ARM = -2;   // 押された（始まりの時刻は、まだ 決めていない）
 function previewMotion() { if (mode === 'manual') setMode(lastLive); if (mode === 'mouse') previewT0 = PREVIEW_ARM; }
 addEventListener('pointermove', (e) => {
+  if (STAGE) return;   // 実験 54: 舞台から 動かす（puppet=1）間は、自分の マウスを 追わない
   mouse.x = clamp((e.clientX / innerWidth) * 2 - 1, -1, 1);
   mouse.y = clamp((e.clientY / innerHeight) * 2 - 1, -1, 1);
 });
@@ -4646,8 +4653,33 @@ function twinPull() {
   for (const p of PARAMS) if (!TW_MOUTH.has(p.key) && typeof F.target[p.key] === 'number') target[p.key] = clamp(F.target[p.key], p.min, p.max);
   return true;
 }
+// 実験 54: 舞台から 動かす（URL の puppet=1）。重ねた 親の ページ（StageCraft など）が、window.__stage に 値を 書く（または postMessage で { stage: {...} } を 送る）。
+// 書かなければ、前と 同じ（マウスの 動かし方で、まん中を 見る）。puppet=1 が 無い ページでは null = 何もしない。
+//   look: { x, y }（−1〜1。マウスの 位置と 同じ 意味。顔・体・目が ついていく）
+//   head: { yaw, pitch, roll }（度。書いた 物だけ、look の 向きを 置き換える）・gaze: { x, y }（−1〜1。目だけ）
+//   vow: { a, i, u, e, o, vol }（声の 口。母音の 重みと 声の 大きさ 0〜1。null で 口を 閉じる）・expr: 表情の 名前（変わったときだけ 写す）
+let stageExprSeen = null, stageTalk = false;
+const fin = (v) => typeof v === 'number' && isFinite(v);
+function stagePull() {   // 毎コマ、動かし方の 前に 読む
+  const L = STAGE.look;
+  if (L) { if (fin(L.x)) mouse.x = clamp(L.x, -1, 1); if (fin(L.y)) mouse.y = clamp(L.y, -1, 1); }
+  if (typeof STAGE.expr === 'string' && STAGE.expr !== stageExprSeen) { stageExprSeen = STAGE.expr; if (EXPR[STAGE.expr]) setExpr(STAGE.expr); }
+}
+function stageVoice() {   // 声の 口。マイク・口パクの おためしが 動いて いる 間は、そちらを 優先
+  const V = STAGE.vow;
+  if (V && typeof V === 'object') {
+    const w = {}; for (const v of LS.VOWELS) w[v] = fin(V[v]) ? clamp(V[v], 0, 1) : 0;
+    applyVowels(w, fin(V.vol) ? clamp(V.vol, 0, 1) : 0, 1); stageTalk = true;
+  } else if (stageTalk) { stageTalk = false; restMouth(); }
+}
+function stageHead() {   // look で 決まった 向きの あとに、head・gaze で 書いた 物だけ 置き換える
+  const H = STAGE.head, G = STAGE.gaze;
+  if (H) for (const k of ['yaw', 'pitch', 'roll']) if (fin(H[k])) target[k] = clamp(H[k], P_OF[k].min, P_OF[k].max);
+  if (G) { if (fin(G.x)) target.gazeX = clamp(G.x, -1, 1); if (fin(G.y)) target.gazeY = clamp(G.y, -1, 1); }
+}
 function updateTargets(time) {
   if (TWP && twinPull()) return;
+  if (STAGE) stagePull();
   if (EXPR_TEST && time >= 1000 && exprName !== EXPR_TEST) setExpr(EXPR_TEST);   // 確認用（?exprTest=笑顔）: 1 秒の所で、その表情に切り替える
   if (YAW_TEST) {   // 確認用（?yawTest=1）: 1 秒の所で、左いっぱいから右いっぱいへ振り向く。2.2 秒で正面へ戻る
     target.yaw = time < 1000 ? -30 : time < 2200 ? 30 : 0; target.roll = 0; target.pitch = 0; target.bodyX = 0;
@@ -4657,6 +4689,7 @@ function updateTargets(time) {
   else if (micOn && lip) trackMic();
   else if (talkDemo >= 0) trackTalkDemo(time);
   else if (lipDemo >= 0) trackLipDemo(time);
+  else if (STAGE) stageVoice();
   if (mode === 'manual') return;
   if (mode === 'camera') { trackCamera(time); return; }
   if (mode === 'demo') runDemo(time);
@@ -4681,6 +4714,7 @@ function updateTargets(time) {
         target.roll = lerp(target.roll, 0, e); target.bodyX = lerp(target.bodyX, 0.3 * Math.sin(TAU * u / 1.1) * (1 - sstep(1.3, 1.65, u)), e);
       }
     }
+    if (STAGE) stageHead();
   }
   const bl = autoBlink(time), ed = mode === 'demo';
   let blR = bl, blL = bl;

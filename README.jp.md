@@ -171,6 +171,7 @@ http://127.0.0.1:8770/index.html?model=kurage02&ui=0&bg=transparent
 | `chibi` | `chibi=1` | チビの姿から始める（変身できるモデルで） |
 | `twin` | `twin=0` | 変身を使わない（チビのモデルを読み込みません） |
 | `hands` | `hands=0` | 手を使わない（手の絵を読み込みません） |
+| `puppet` | `puppet=1` | 重ねた親のページ（StageCraft などの舞台）から動かす。自分のマウスは追わない。親は `window.__stage` に書く（または `{ stage: {...} }` を postMessage で送る）: `look: {x, y}`（−1〜1。マウスの位置と同じ意味）・`head: {yaw, pitch, roll}`（度。向きを置き換える）・`gaze: {x, y}`（目だけ）・`vow: {a, i, u, e, o, vol}`（声の口。0〜1。`null` で閉じる）・`expr`（表情の名前）。まばたき・ふだんの揺れは続く |
 | `lang` | `lang=en` | パネルの言語（`ja`・`en`）。そのページだけで、保存した選択は変えません |
 
 ほかに、「キャラを作る人向け」のスライダーの項目も、名前で指定できます（例: `yawMax=25`。名前は `js/avatar.js` の `PARAMS`・`TUNE`）。調整した値をまとめて渡す `set=` は、「OBS 用の URL をコピー」が作ります。

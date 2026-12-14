@@ -9,6 +9,7 @@ otherwise it is skipped (a leftover from another run lands at the top-left corne
 - The face is taken out of 03b_front_hair (front hair inside 10_head goes; --keep-front to skip): the face moves
   with the head, not with hair sway.
 - --ears-from-front: what sticks up out of the front hair above the head becomes 11_ears_L/R (for st_build --ears flick).
+  04_back_hair is cleared behind them (it held a still copy that showed when an ear flicked).
 - --body chin (default): the body gets everything of the picture below the head's chin, and reaches up under the head,
   so a straight body cut no longer shows as a seam. asis: the body as cut.
 - 04_back_hair keeps the head region only: under the body layer it is removed, except --overlap px below the body's
@@ -93,6 +94,7 @@ def put(f, x):
 
 head, front = full("10_head.png"), full("03b_front_hair.png")
 hm = head[..., 3] > 128 if head is not None else None
+EARS = np.zeros((H, W), bool)                                              # ears cut above the head: nothing stays behind them
 if hm is not None and hm.any():
     hy = np.where(hm.any(1))[0]
     htop, hbot, hh = hy.min(), hy.max(), hy.max() - hy.min()
@@ -111,6 +113,7 @@ if hm is not None and hm.any():
             f = "11_ears_L.png" if cen[i][0] < hcx else "11_ears_R.png"
             put(f, e)
             front[ear, 3] = 0
+            EARS |= ear
             print("%s: %d px from the front hair (+%d px of root under the head)" % (f, ear.sum(), (ext & ~ear).sum()))
     if front is not None and not a.keep_front:
         inside = cv2.erode(hm.astype(np.uint8), ell(7)) > 0
@@ -140,6 +143,12 @@ if "04_back_hair.png" in keep and "41_body.png" in keep:
     bh[inside, 3] = 0
     keep["04_back_hair.png"] = (Image.fromarray(bh, "RGBA"), keep["04_back_hair.png"][1])
     print("04_back_hair: removed %d px inside the body" % n)
+if EARS.any() and full("04_back_hair.png") is not None:
+    bh = full("04_back_hair.png")
+    gone = (cv2.dilate(EARS.astype(np.uint8), ell(5)) > 0) & ~hm & (bh[..., 3] > 0)  # a still copy showed when the ear flicked
+    bh[gone, 3] = 0
+    put("04_back_hair.png", bh)
+    print("04_back_hair: removed %d px behind the ears" % gone.sum())
 
 ORDER = ["04_back_hair.png", "41_body.png", "11_ears_L.png", "11_ears_R.png", "10_head.png",
          "20_eye_white_L.png", "20_eye_white_R.png", "21_iris_L.png", "21_iris_R.png", "22_lash_L.png", "22_lash_R.png", "03b_front_hair.png"]
@@ -174,3 +183,8 @@ shutil.copyfile(a.picture, os.path.join(a.out, "input_image.png"))
 json.dump({"manual": True, "from": os.path.abspath(a.src), "inputs": {"image": {"source": os.path.abspath(a.picture)}}, "outputs": outs},
           open(os.path.join(a.out, "run.json"), "w", encoding="utf-8"), indent=1)
 print("wrote %s: %s" % (a.out, " ".join(sorted(keep))))
+
+# steps.log in the work folder: this command, so a rebuild repeats the same flags
+import subprocess, sys, time  # noqa: E401,E402
+with open(os.path.join(os.path.dirname(os.path.abspath(a.out)), "steps.log"), "a", encoding="utf-8") as _f:
+    _f.write("%s  [%s] python %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), os.getcwd(), subprocess.list2cmdline(sys.argv)))

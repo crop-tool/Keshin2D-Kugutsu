@@ -4,7 +4,8 @@
 
 Layers are placed by their box from run.json on the picture, then scaled onto the frame's canvas at model scale
 (bust: 2400², model = canvas + (300, -40)). The frame comes from align_eyes.py's <picture>.json, or --frame, else bust;
-char.json gets it, and the build takes the body cut, view and body pivot from it. The face layer stops at the hairline,
+so does a shrink-to-fit (template anchors move with her; char.json "align" passes it on).
+char.json gets the frame, and the build takes the body cut, view and body pivot from it. The face layer stops at the hairline,
 so the template figure's skull is added above it: the build measures the model scale from 10_head's top and chin.
 A layer whose size doesn't match its run.json box (a crop left in a hand-made run folder) is skipped.
 """
@@ -25,19 +26,23 @@ ap.add_argument("out")
 ap.add_argument("--shirt", default="41_body.png")
 ap.add_argument("--frame", help="the template frame the picture was aligned to (default: from <picture>.json, else bust)")
 ap.add_argument("--headwear", choices=["whole", "split"], default="whole", help="split: two bows, cut at the face center (simple gal)")
-ap.add_argument("--ears", choices=["over", "under", "human", "flick"], default="over",
-                help="over: animal ears on top of the hair; under: just under the bangs; human: the build's own ear layers, behind the face; "
+ap.add_argument("--ears", choices=["auto", "over", "under", "human", "flick"], default="auto",
+                help="auto: human if the ears sit beside the face, over if they stick up above it; "
+                     "over: animal ears on top of the hair; under: just under the bangs; human: the build's own ear layers, behind the face; "
                      "flick: animal ears behind the head that sway and twitch now and then (sprout physics)")
 ap.add_argument("--head", choices=["face", "whole"], default="face",
                 help="face: see-through's face layer, stops at the hairline (the template skull is added); whole: a hand-cut whole head")
 ap.add_argument("--mouth", choices=["vector", "none"], default="vector", help="none: no drawn mouth (masks; no mouth layer to draw on)")
 ap.add_argument("--arms", action="store_true", help="see-through's sleeve layers (handwear) and the hands below them become arm layers with arm physics")
 ap.add_argument("--elbow", type=float, default=0.42, help="with --arms: the elbow, from shoulder (0) to fingertips (1)")
+ap.add_argument("--arm-rest", type=float, help="with --arms: hang the arms this many degrees in from the picture's pose (char.json arms; "
+                                                 "the forearm then draws over the body so the hand passes in front of the hips)")
 ap.add_argument("--edge", type=int, default=1, help="px of every layer cut away where it touches the green background (0: keep the fringe)")
 a = ap.parse_args()
 os.makedirs(os.path.join(a.out, "face"), exist_ok=True)
 side = os.path.splitext(a.picture)[0] + ".json"
-side = json.load(open(side, encoding="utf-8")).get("frame") if os.path.exists(side) else None
+REC = json.load(open(side, encoding="utf-8")) if os.path.exists(side) else {}
+side = REC.get("frame")
 if a.frame and side and a.frame != side:
     raise SystemExit("--frame %s, but %s was aligned to %s" % (a.frame, a.picture, side))
 a.frame = a.frame or side or "bust"
@@ -49,7 +54,10 @@ H, W = src.shape[:2]
 if abs(H / W - CH / CW) > 0.01:
     raise SystemExit("picture is %dx%d, but frame %s is %dx%d model px: wrong --frame?" % (W, H, a.frame, CW, CH))
 S = CW / W
-py = lambda name: (T["anchors"][name][1] - fy0) / S
+SHRINK, FC = REC.get("fit", 1), REC.get("fit_center")                    # align_eyes.py shrank her to fit: anchors move with her
+tp = lambda name: [FC[i] + SHRINK * (T["anchors"][name][i] - FC[i]) for i in (0, 1)] if SHRINK != 1 else T["anchors"][name]
+ty = lambda v: FC[1] + SHRINK * (v - FC[1]) if SHRINK != 1 else v              # a template y (model px)
+py = lambda name: (tp(name)[1] - fy0) / S
 u8 = lambda m: m.astype(np.uint8)
 k = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))
 # green fringe: near the background key, take the green out of every layer and cut its outer edge back (inner edges stay)
@@ -138,10 +146,14 @@ top = ys.min()
 fig = Image.open(os.path.join(ROOT, "chargen", "template", "guides", "base.png")).convert("L")  # drawn on the bust frame
 bx0, by0, bx1, _ = T["frames"]["bust"]["box"]
 Sb = (bx1 - bx0) / fig.width
-fig = fig.transform((W, H), Image.AFFINE, (S / Sb, 0, (fx0 - bx0) / Sb, 0, S / Sb, (fy0 - by0) / Sb), fillcolor=255)
+if SHRINK == 1:
+    fig = fig.transform((W, H), Image.AFFINE, (S / Sb, 0, (fx0 - bx0) / Sb, 0, S / Sb, (fy0 - by0) / Sb), fillcolor=255)
+else:
+    fig = fig.transform((W, H), Image.AFFINE, (S / Sb / SHRINK, 0, (FC[0] * (1 - 1 / SHRINK) + fx0 / SHRINK - bx0) / Sb,
+                                               0, S / Sb / SHRINK, (FC[1] * (1 - 1 / SHRINK) + fy0 / SHRINK - by0) / Sb), fillcolor=255)
 fig = np.asarray(fig) < 250
 n, lab = cv2.connectedComponents(u8(fig & (Y < py("chin"))))
-nx, ny = int((T["anchors"]["nose"][0] - fx0) / S), int(py("nose"))
+nx, ny = int((tp("nose")[0] - fx0) / S), int(py("nose"))
 hair = (layer("03b_front_hair.png")[..., 3] > 128) | (layer("04_back_hair.png")[..., 3] > 128)
 hc = np.where(hair[:, int(fa.any(0).nonzero()[0].mean())])[0]
 hair_top = hc.min() if len(hc) else 0
@@ -157,6 +169,12 @@ head = over(head, face)
 print("head top %d (template %.0f), chin %d (template %.0f), face layer top was %d" % (np.where(head[..., 3] > 128)[0].min(), py("head_top"), np.where(head[..., 3] > 128)[0].max(), py("chin"), top))
 save(os.path.join(a.out, "face", "10_head.png"), head)
 ears = [layer("11_ears_R.png"), layer("11_ears_L.png")]
+if a.ears == "auto":                                                     # a human ear sits at eye height; an animal ear above the brows
+    ey = [np.where(e[..., 3] > 128)[0] for e in ears]
+    ey = [(y.min() + y.max()) / 2 for y in ey if len(y)]
+    a.ears = "human" if ey and np.mean(ey) > (py("head_top") + py("brow_r")) / 2 else "over"
+    if ey:
+        print("ears: %s (center y %.0f, head top %.0f, brows %.0f; --ears to choose)" % (a.ears, np.mean(ey), py("head_top"), py("brow_r")))
 save(os.path.join(a.out, "face", "11_ears.png"), over(*ears) if a.ears == "human" else np.zeros((H, W, 4)))
 save(os.path.join(a.out, "face", "12_nose.png"), layer("12_nose.png"))
 save(os.path.join(a.out, "face", "14_mouth_line.png"), layer("14_mouth.png"))
@@ -180,7 +198,7 @@ bh = layer("04_back_hair.png")
 seen_hair = (layer("03b_front_hair.png")[..., 3] > 128) | ((bh[..., 3] > 128) & (np.abs(bh[..., :3] - src).max(-1) < 60))  # back hair also paints behind the arms
 taken = seen_hair | np.any([c[..., 3] > 128 for c in clothes], axis=0)
 green = (src[..., 1] > 200) & (src[..., 0] < 80) & (src[..., 2] < 140)
-arms = ~green & ~taken & (Y > (1500 - fy0) / S)
+arms = ~green & ~taken & (Y > (ty(1500) - fy0) / S)
 arms = cv2.morphologyEx(u8(arms), cv2.MORPH_OPEN, k(3)) > 0
 # --arms: each sleeve (handwear, painted in where the chest hides it) plus the hand below its cuff is an arm, not body
 ARMS = []
@@ -213,7 +231,7 @@ save(os.path.join(a.out, "04_back_hair_3x.png"), layer("04_back_hair.png"))
 
 # accessories as build extras (top first): headwear (whole, or the two bows), then animal ears (see-through calls them ears)
 hw = layer("x_headwear.png")
-cx = (T["anchors"]["nose"][0] - fx0) / S
+cx = (tp("nose")[0] - fx0) / S
 X = np.arange(W)[None, :] * np.ones((H, 1))
 ACC = ([("bow_r", "リボン右", only(hw, X >= cx)), ("bow_l", "リボン左", only(hw, X < cx))] if a.headwear == "split" else [("headwear", "髪飾り", hw)])
 ACC += [("eyewear", "眼鏡", layer("eyewear.png"))]                        # glasses: pinned to the head, under the bangs
@@ -261,7 +279,8 @@ for im in ARMS:                                                              # u
         save(os.path.join(a.out, "x_arm%s_%s_placed.png" % (side, part)), pim)
         jobs["8%s%d" % (side, part == "fore")] = {"out": "x_arm%s_%s" % (side, part)}
         # under the body: the sleeve goes on behind the chest (see-through painted it in), and the body covers the shoulder joint
-        layers.append({"name": "腕%s%s" % (side, "上" if part == "upper" else "下"), "job": "8%s%d" % (side, part == "fore"), "after": "首", "path": "体/腕"})
+        layers.append({"name": "腕%s%s" % (side, "上" if part == "upper" else "下"), "job": "8%s%d" % (side, part == "fore"),
+                       "after": "シャツ" if part == "fore" and a.arm_rest is not None else "首", "path": "体/腕"})
     rel = lambda p_, m_: [round(float((p_[0] - np.where(m_)[1].min()) / max(np.ptp(np.where(m_)[1]), 1)), 3), round(float((p_[1] - np.where(m_)[0].min()) / max(np.ptp(np.where(m_)[0]), 1)), 3)]
     sgn, nm = (-1, "左") if side == "L" else (1, "右")
     physics += [{"id": "arm" + side, "label": "腕（画面%s）" % nm, "type": "arm", "attach": "body", "layers": ["腕%s上" % side], "pivot": rel(sh, parts["upper"][..., 3] > 128), "side": sgn},
@@ -269,9 +288,52 @@ for im in ARMS:                                                              # u
     print("arm %s: %d px, shoulder (%.0f, %.0f), elbow (%.0f, %.0f) picture px" % (side, len(ys), sh[0], sh[1], el[0], el[1]))
 order = [{"name": l["name"], "under": "前髪1"} for l in layers if (a.ears == "under" and l["name"].startswith("猫耳")) or l["name"] == "眼鏡"]
 json.dump(dict({"frame": a.frame, "bang_shadow": {"opacity": 0}, "pad_top": 120 + T["frames"]["bust"]["box"][1] - fy0},
+               **({"align": {"fit": SHRINK, "fit_center": FC}} if SHRINK != 1 else {}),
                **({"layer_order": order} if order else {}), extras={"jobs": jobs, "layers": layers, "physics": physics},
            mouthVector=None if a.mouth == "none" else {"line": "#4a2a2a", "lineWidth": 3.5, "inside": ["#c94f5e", "#d45c68"], "tongue": "#ff8a92",
                                                        "teeth": "#ffffff", "teethMax": 16, "style": 2, "tongueLight": "#ff9aa0"},
-           talkDemo="こんにちは。きょうも よろしくね。えへへ。みてくれて、ありがとー。"),
+           talkDemo="こんにちは。きょうも よろしくね。えへへ。みてくれて、ありがとー。",
+           **({"arms": {"rest": a.arm_rest, "bend": round(0.6 * a.arm_rest, 1)}} if ARMS and a.arm_rest is not None else {})),
           open(os.path.join(a.out, "char.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("wrote", a.out)
+
+
+def recomposite(stack):
+    """Stack the layers in build order and compare with the picture: where a layer is on top but differs from the
+    picture, and a layer under it matches, it is in front of something the picture shows in front of it."""
+    top = np.full((H, W), -1)
+    for i, (_, im) in enumerate(stack):
+        top[im[..., 3] > 200] = i
+    below = np.zeros((H, W), bool)
+    bad, flag = [], np.zeros((H, W), bool)
+    comp = np.zeros((H, W, 4))
+    for _, im in stack:
+        comp = over(comp, im)
+    for i, (name, im) in enumerate(stack):
+        off = np.abs(im[..., :3] - src).max(-1)
+        m = cv2.morphologyEx(u8((top == i) & ~green & (off > 60) & below), cv2.MORPH_OPEN, k(3)) > 0
+        if m.sum() >= min(300, max(60, 0.15 * (im[..., 3] > 128).sum())):   # small parts (ears) count at 15% of their size
+            ys_, xs_ = np.where(m)
+            flag |= m
+            bad.append("%s covers what the picture shows in front of it: %d px around x %d-%d, y %d-%d (picture px)" % (name, m.sum(), xs_.min(), xs_.max(), ys_.min(), ys_.max()))
+        below |= (im[..., 3] > 128) & (off < 40)
+    for b in bad:
+        print("recomposite: " + b)
+    if bad:                                                              # picture | build's stack, flagged px in red
+        c = comp[..., :3] * comp[..., 3:] / 255 + src * (1 - comp[..., 3:] / 255)
+        c[flag] = [255, 0, 0]
+        Image.fromarray(np.hstack([src, c]).clip(0, 255).astype(np.uint8)).save(os.path.join(a.out, "recomposite.png"))
+    print("recomposite: layer order matches the picture" if not bad else "recomposite: check the layer order above (--ears, --head, extras)")
+
+
+EMPTY = np.zeros((H, W, 4))
+recomposite([("back hair", bh), ("ears", over(*ears) if a.ears == "human" else EMPTY), ("neck", neck)]
+            + [("arm", im) for im in ARMS] + [("body", body), ("ears", over(*ears) if a.ears == "flick" else EMPTY), ("head", head),
+               ("nose", layer("12_nose.png")), ("mouth", layer("14_mouth.png"))] + [("eye/brow", f) for f in feats]
+            + [("glasses", layer("eyewear.png")), ("ears", over(*ears) if a.ears == "under" else EMPTY), ("front hair", layer("03b_front_hair.png")),
+               ("headwear", hw), ("ears", over(*ears) if a.ears == "over" else EMPTY)])
+
+# steps.log in the work folder: this command, so a rebuild repeats the same flags
+import subprocess, sys, time  # noqa: E401,E402
+with open(os.path.join(os.path.dirname(os.path.abspath(a.out)), "steps.log"), "a", encoding="utf-8") as _f:
+    _f.write("%s  [%s] python %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), os.getcwd(), subprocess.list2cmdline(sys.argv)))

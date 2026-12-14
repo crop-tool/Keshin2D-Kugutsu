@@ -30,7 +30,7 @@ The HTTP calls follow VideoLab's `core/comfy.py` (crop-tool/VideoLab): upload, q
 ```json
 {
   "workflow": "seethrough.json",
-  "url": "http://192.168.86.11:6900",
+  "url": "http://127.0.0.1:8188",
   "timeout": 1800,
   "images": { "image": [["12", "image"]] },
   "values": { "seed": [["30", "seed"]], "prompt": [["6", "text"]] },
@@ -49,7 +49,7 @@ The HTTP calls follow VideoLab's `core/comfy.py` (crop-tool/VideoLab): upload, q
 | `layers` | Output node id → part name, or a list of names for a node that returns a batch (in batch order). Files without a name are saved as `n<node>_<index>.png`. |
 | `seethrough_save` | Id of a `SeeThrough_SavePSD` node (see below). Its `layers` entry maps see-through's layer names to part names. |
 
-`--set` with a name the map doesn't route anywhere is an error, so nothing is silently dropped. Text values can use `{out}`, `{run}` and `{tag}` (work folder name, run folder name, map name). Change only the map when the workflow changes. `url` can be overridden with `--url` or `CHARGEN_COMFY_URL`.
+`--set` with a name the map doesn't route anywhere is an error, so nothing is silently dropped. Text values can use `{out}`, `{run}` and `{tag}` (work folder name, run folder name, map name). Change only the map when the workflow changes. `url` is ComfyUI on this PC (`http://127.0.0.1:8188`); for another address put `{"url": "http://<host>:<port>"}` in `chargen/workflows/comfy.local.json` (git-ignored), or use `--url` or `CHARGEN_COMFY_URL`.
 
 ## see-through
 

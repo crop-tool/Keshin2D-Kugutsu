@@ -40,3 +40,4 @@ partsgen/chars/*
 !partsgen/chars/chibi/
 !partsgen/chars/chibi_kurage/
 chargen/work/
+chargen/workflows/comfy.local.json

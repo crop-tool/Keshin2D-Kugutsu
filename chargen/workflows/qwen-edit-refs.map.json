@@ -1,6 +1,6 @@
 {
   "workflow": "qwen-edit-refs.json",
-  "url": "http://192.168.86.11:6900",
+  "url": "http://127.0.0.1:8188",
   "timeout": 1800,
   "images": { "image": [["4", "image"]], "ref1": [["14", "image"]], "ref2": [["15", "image"]] },
   "values": {

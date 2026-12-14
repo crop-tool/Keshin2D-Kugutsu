@@ -12,7 +12,8 @@ import argparse, hashlib, json, os, random, sys, time, urllib.error, urllib.pars
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENV_URL = "CHARGEN_COMFY_URL"
-DEFAULT_URL = "http://192.168.86.11:6900"
+DEFAULT_URL = "http://127.0.0.1:8188"
+LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "workflows", "comfy.local.json")  # {"url": ...}, git-ignored
 CLIENT_ID = "chargen-" + uuid.uuid4().hex[:8]
 
 
@@ -89,7 +90,9 @@ def load_map(path):
 
 
 def server_url(m=None, cli=None):
-    return cli or os.environ.get(ENV_URL) or (m or {}).get("url") or DEFAULT_URL
+    """--url, then CHARGEN_COMFY_URL, then chargen/workflows/comfy.local.json, then the map's url."""
+    local = json.load(open(LOCAL, encoding="utf-8")).get("url") if os.path.exists(LOCAL) else None
+    return cli or os.environ.get(ENV_URL) or local or (m or {}).get("url") or DEFAULT_URL
 
 
 def load_workflow(m):
@@ -386,6 +389,8 @@ def cmd_run(a):
         log("ComfyUI failed after %.0f s: %s" % (rec["seconds"], err))
     else:
         log("done in %.0f s, %d files in %s" % (rec["seconds"], len(rec["outputs"]), run_dir))
+        with open(os.path.join(a.out, "steps.log"), "a", encoding="utf-8") as f:   # the work folder's chain of commands
+            f.write("%s  [%s] python %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), os.getcwd(), __import__("subprocess").list2cmdline(sys.argv)))
     finish(run_dir, rec, lines)
     sys.exit(1 if err or not rec["outputs"] else 0)
 
@@ -429,7 +434,7 @@ def check(map_path=None, url=None, say=None):
     try:
         st = c.get("/system_stats", timeout=10, retries=1)
     except Exception as e:  # noqa: BLE001
-        put(False, "ComfyUI at %s is not reachable (%s). Start it with --listen, or set \"url\" in the map / %s" % (c.url, _http_error(e), ENV_URL))
+        put(False, "ComfyUI at %s is not reachable (%s). Start it with --listen, or set \"url\" in chargen/workflows/comfy.local.json / %s" % (c.url, _http_error(e), ENV_URL))
         return False
     sysi = st.get("system", {})
     devs = ", ".join("%s %.1f/%.1f GB free" % (d.get("name", "?"), d.get("vram_free", 0) / 2 ** 30, d.get("vram_total", 0) / 2 ** 30) for d in st.get("devices", []))

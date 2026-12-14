@@ -136,3 +136,31 @@ From Muse's notes after piloting the critters, WD4 and plushmoth-rig overnight.
 - Her arms touch her chest and hips down to the cuffs. Both outline approaches failed: the deepest notch is the hand-hip gap; the top of the arm-torso gap is at the cuffs; tracing the outline stroke up from there worked on one side only and broke Madison. Back to the notch version (Madison unchanged, checked).
 - What works for see-through characters: see-through put each sleeve on its own `handwear` layer, painted in behind the chest. `st_build.py --arms` makes them arm layers (under the body, arm physics). `eyewear` (her glasses) is now a head-pinned layer under the bangs; before, it was dropped.
 - Open: her eyes are 76 px apart in an 832 px picture, so eye alignment makes her large (scale 1.535) and her hands fall outside even `waist_wide` (a taller frame was tried and removed: she overflows the sides then). Fix to make: `align_eyes.py` shrinks a character to fit the frame when eye alignment overflows it, and the later tools take the eyes' place from `<picture>.json` instead of the template anchors.
+
+## 2026-12-09: shrink-to-fit alignment, ears behind hand-cut critters
+
+- `align_eyes.py` sizes by eye spacing, so a character with big eyes for her body overflowed even `waist_wide` (the librarian at 1.535: hands below the cut). Now, in the waist frames, it shrinks her around the eye midpoint until the content beside the body (hands, arms held out) and everything above the eyes fits, with a 2% margin; legs and skirt running off the source's bottom may still be cut. `<picture>.json` gets `fit` and `fit_center` (template px: a template point p lands at center + fit·(p − center)).
+- `st_build.py` (face center, chin, skull figure, eye fallback, arm line), `classify.py arms` and `build2.py` (fallback anchors, body pivot) move the template anchors with her; `char.json` `"align"` carries it to the build, which then lets the body cut follow the picture (as `"fit": "picture"`) and frames the view from the top down to the body cut.
+- Librarian: `waist_wide` at fit 0.652, new see-through run (`seethrough_003`, 193 s), `--arms`: head top on the moved anchor (194/194), both hands in, arms swing from the shoulder, body pivot at her waistband. Default path unchanged: shiori-b, princess3 and the librarian's unshrunk picture (`--arms`) rebuild byte-identical through `build2.py`.
+- Hand-cut ears (`manual_run.py --ears-from-front`) left a plain-fill copy of each ear in `04_back_hair` that showed when the ear flicked (both jackals). The back hair is now cleared behind the ears; on jackal-regal only those 9359 px change.
+
+## 2026-12-09: rebuild safety (steps.log, --ears auto, recomposite check)
+
+- Two rebuilds went wrong only because the original flags weren't written down (librarian: default `--ears over` put her ears over her hair; jackal-casual: `manual_run.py` without `--eyes keep` lost her eye whites). Every chargen tool now appends its command to `<work>/steps.log`; `build2.py` does too, with its environment, when the work folder already has one.
+- `st_build.py --ears auto` (new default): an ear layer centered below halfway between head top and brows is human, else animal (`over`). Princess3 still gets `over`, shiori-b now gets `human` without the flag; otherwise identical to before.
+- Recomposite check at the end of `st_build.py`: layers stacked in build order, compared with the picture; a layer on top that differs (>60) where a layer under it matches (<40) is reported (at least 15% of the layer's size or 300 px, after a 3 px open), with `recomposite.png`. Flags: librarian with `--ears over` (387 px of ear over hair and glasses); shiori-b's hairpin drawn over the hair it passes behind; princess3's ear bases over the hairline. Clean: librarian (auto), madison, jackal-casual.
+- jackal-casual rebuilt with the ear fix and installed (the previous model kept in its work folder): no ghost ear mid-flick, eyes kept.
+
+## 2026-12-09: arm pose and motion (`arms`)
+
+- Arms only hung from the shoulder as springs (±5°, a tiny sine as idle), so every A-pose cut stayed in the A-pose. New opt-in `arms` block (engine): rest angle and elbow bend added outside the springs' soft limit, idle sway (two sines, left and right out of step), breathing (out on the inhale), talking (scaled by the voice envelope), gestures as timed curves (Wave: upper arm out 55°, forearm up 95° and waving at 2.2 Hz; Shrug: forearms out 55°), an Arm motion slider.
+- Librarian with `--arm-rest 12`: arms hang closer, hands in front of the skirt; the wave reads as a wave (first try had the forearm folding across the chest: inward is − for raising). Shoulder and elbow stay joined mid-wave; a small notch at the inner elbow.
+- Regress (GPU, 64 shots each): kurage02, chiwa, librarian_fit and jackal-regal (arm physics, no `arms`) identical but `demo_*` and two kurage02 shots that differ by less than the old engine against itself. `uicheck` 45/45 on kurage02 and chiwa.
+- Not done: point and hands-on-hips need new hand art; the shrug has no shoulder lift yet.
+
+## 2026-12-09: bust physics (`bust`)
+
+- Opt-in `bust` block (engine): each breast is a 2D spring that moves a round area of the body layer (falloff (1−d²)², lower half weighted up to 1, upper 0.55), so no layer cutting. Left/right detuned (0.94/1.07). Driven by body sway/turn/hip, breath and act bounce, and 5% of head velocity (chest-up models barely move their body). Weight slider lerps k 110→32, c 3.2→6.8, inertia 0.75→1.45.
+- Nieve (test copy `models/nieve_bust`: the installed model, which is `nieve-b/build/model_out_v3`, plus `bust: {centers: [[1258, 1993], [1718, 1993]], r: 300}`): recorded with livecap, cursor jump at 1.5 s, shine spots tracked against the hibiscus (outside the area). First pass moved 2-3 px: drive ×4 (x), ×5 (y). Then balloony: ±6 px at 900 px / zoom 1.1, bounces every ~0.55 s, gone in ~2 s; hefty: 11 px lag, one slow swing, settled in ~1.3 s. No tearing at the area's edge; the shirt's inner edges follow.
+- Not done: size control; centers are measured by hand (no build option yet).
+

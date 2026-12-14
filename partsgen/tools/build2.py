@@ -690,7 +690,11 @@ if FRAME is not None and "view" not in FRAME:
     raise SystemExit("frame %s is a crop, not a model frame" % CHAR["frame"])
 # "fit": "picture" (waist_wide): the frame's numbers follow the picture through the head-based scale, so a character
 # whose head is small for her eye spacing (scale well above 1) keeps her hands above the body cut. Others: model px as is
-FIT_PIC = bool(FRAME and FRAME.get("fit") == "picture")
+# char.json "align" (chargen/tools/align_eyes.py shrank her to fit the frame): template points move with her, and the
+# frame follows the picture as with "fit": "picture"
+ALIGN = CHAR.get("align") or {}
+FIT_PIC = bool(FRAME and (FRAME.get("fit") == "picture" or ALIGN))
+tpt = (lambda k_, i_, v_: ALIGN["fit_center"][i_] + ALIGN["fit"] * (v_ - ALIGN["fit_center"][i_])) if ALIGN else (lambda k_, i_, v_: v_)
 ox, oy = int(round(1500 - S * cxm)), int(round(111 - S * head_top))
 fy = (lambda v: oy + S * (v - FRAME["box"][1])) if FIT_PIC else (lambda v: v)
 YMAX = int(round(fy(FRAME["box"][3]))) if FRAME else 2360
@@ -701,7 +705,7 @@ def anchor(k, model=False):
     """A template anchor on this build's canvas (a chargen picture's eyes sit on them), or in model px (fallbacks for empty face layers)."""
     T_ = json.load(open(TEMPLATE, encoding="utf-8"))
     bx_, by_ = (FRAME or T_["frames"]["bust"])["box"][:2]
-    cx_, cy_ = T_["anchors"][k][0] - bx_, T_["anchors"][k][1] - by_
+    cx_, cy_ = tpt(k, 0, T_["anchors"][k][0]) - bx_, tpt(k, 1, T_["anchors"][k][1]) - by_
     return (ox + S * cx_, oy + S * cy_) if model else (cx_, cy_)
 
 
@@ -1755,7 +1759,9 @@ PARAMS_DEF = CHAR.get("params", {"mouthForm": -0.1, "mouthWidth": 0.85})     # �
 # 口の色と線。設定に無いときは、新しい描き方（style 2）と、kurage02 で決めた色で始める
 MOUTH_VEC = CHAR.get("mouthVector", {"style": 2, "line": "#9a3a40", "lineWidth": 3.5, "inside": ["#c94f5e", "#d45c68"], "tongue": "#ff8a92", "tongueLight": "#ff9aa0", "teeth": "#ffffff", "teethMax": 16})
 VIEW_ = CHAR.get("view") or (FRAME or {}).get("view")
-if VIEW_ and FIT_PIC and not CHAR.get("view"):
+if VIEW_ and ALIGN and not CHAR.get("view"):                          # shrunk to fit: show her down to the body cut, hands included
+    VIEW_ = dict(VIEW_, cy=int(round(YMAX / 2)), zoom=round(2120 / (YMAX * 1.04), 3))
+elif VIEW_ and FIT_PIC and not CHAR.get("view"):
     VIEW_ = dict(VIEW_, cy=int(round(fy(VIEW_["cy"]))), zoom=round(VIEW_["zoom"] / S, 3))
 MODEL = {"view": VIEW_} if VIEW_ else {}
 MODEL["fit"] = {"s": round(float(S), 6), "ox": ox, "oy": oy}      # 3 倍の絵の座標 → モデルの座標（x' = ox + s・x）。基準画像と同じ縮尺で並べる道具（fidscale.py）が使う
@@ -1911,10 +1917,10 @@ if KEY_MOUTH and KEY_MOUTH_IMG:
 # headDrop: 頭（顔・髪・耳・髪飾り）の全体を、体に対して下げる量（モデルの画素。書かなければ 0。えりの無い服で、首が長く見えるときなど）
 # full-body rig (js/avatar.js; chargen/FULLBODY_RIG.md). bodyPivot defaults to the frame's
 if CHAR.get("bodyPivot") is None and FRAME and FRAME.get("bodyPivot") is not None:
-    CHAR["bodyPivot"] = int(round(fy(FRAME["bodyPivot"])))
+    CHAR["bodyPivot"] = int(round(fy(tpt(None, 1, FRAME["bodyPivot"]))))
 if CHAR.get("bodyPivot") is not None and not CHAR["bodyPivot"] < YMAX:
     print("bodyPivot %s is not above the body cut (yMax %d): the engine ignores it" % (CHAR["bodyPivot"], YMAX))
-for k_ in ("bodyPivot", "bodyY", "hipStatic", "hipLean", "legCurve", "legIK", "headSpring", "browAmp", "browTint", "lashOver", "lidShadow", "expr", "pinAttach", "mouthKeySharp", "keyMouthShapes", "keyMouthAdjust", "faceExprs", "noseAxis", "hairWrap", "diffAttach", "eyeLineClip", "hatDome", "castShadow", "bodyTwist", "headDrop", "hairColor", "twin", "hands", "clips", "acts", "pitchChinFlat", "browUnder", "keyEyeUnderPin", "keyEyeWhiteFade"):
+for k_ in ("bodyPivot", "bodyY", "hipStatic", "hipLean", "legCurve", "legIK", "headSpring", "browAmp", "browTint", "lashOver", "lidShadow", "expr", "pinAttach", "mouthKeySharp", "keyMouthShapes", "keyMouthAdjust", "faceExprs", "noseAxis", "hairWrap", "diffAttach", "eyeLineClip", "hatDome", "castShadow", "bodyTwist", "headDrop", "hairColor", "twin", "hands", "clips", "acts", "pitchChinFlat", "browUnder", "keyEyeUnderPin", "keyEyeWhiteFade", "arms", "bust"):
     if CHAR.get(k_) is not None:
         MODEL[k_] = CHAR[k_]                        # 眉の動きの大きさ、キャラごとの表情の足し・上書き。pinAttach: 髪飾りの動き（"skin" = 頭の面に沿う）
 if EYE_MARKS is not None and "目の下の印" in LAYER_NAMES_:
@@ -1930,3 +1936,12 @@ print("iris", curves["eyeR"]["iris"], curves["eyeL"]["iris"], "brow", curves["br
 print("hair px", int(hm.sum()), "mouth open px", int(mo.sum()), "tongue px", int(tongue.sum()), "dy", dy)
 for l in layers:
     print(l["name"], l["path"], l["x"], l["y"], l["w"], l["h"])
+
+# chargen: a work folder's steps.log gets this build too (with its environment), so a rebuild repeats it
+_wk = os.path.dirname(os.path.dirname(os.path.abspath(os.environ.get("CHARCFG", "") or ".")))
+if os.environ.get("CHARCFG") and os.path.exists(os.path.join(_wk, "steps.log")):
+    import subprocess, time  # noqa: E401,E402
+    with open(os.path.join(_wk, "steps.log"), "a", encoding="utf-8") as _f:
+        _f.write("%s  [%s] %spython %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), os.getcwd(),
+                 "".join("%s=%s " % (k, os.environ[k]) for k in ("CHARCFG", "FRONT_ONLY", "EXTRAS_DIR", "EYE_FRAME", "NECKDOWN", "NECK_ONLY") if os.environ.get(k)),
+                 subprocess.list2cmdline(sys.argv)))

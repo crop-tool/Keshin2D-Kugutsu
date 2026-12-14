@@ -39,3 +39,8 @@ side = os.path.splitext(a.src)[0] + ".json"  # align_eyes.py's frame record trav
 if os.path.exists(side):
     shutil.copyfile(side, os.path.splitext(a.out)[0] + ".json")
 print("background %d px, despilled %d px, specks removed %d px in %d blobs" % (bg.sum(), spill.sum(), specks.sum(), len(small)))
+
+# steps.log in the work folder: this command, so a rebuild repeats the same flags
+import subprocess, sys, time  # noqa: E401,E402
+with open(os.path.join(os.path.dirname(os.path.abspath(a.out)), "steps.log"), "a", encoding="utf-8") as _f:
+    _f.write("%s  [%s] python %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), os.getcwd(), subprocess.list2cmdline(sys.argv)))

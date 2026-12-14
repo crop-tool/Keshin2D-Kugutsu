@@ -261,8 +261,10 @@ def cmd_arms(a):
     char = json.load(open(os.path.join(a.build, "char.json"), encoding="utf-8"))
     fx0, fy0, fx1, fy1 = T["frames"][char["frame"]]["box"]
     CW, CH = fx1 - fx0, fy1 - fy0
-    cx = (T["anchors"]["nose"][0] - fx0) * W / CW                        # face center, picture px
-    chin = (T["anchors"]["chin"][1] - fy0) * W / CW
+    al = char.get("align", {})                                           # align_eyes.py shrank her to fit (st_build.py passes it on)
+    f, fc = al.get("fit", 1), al.get("fit_center", [0, 0])
+    cx = (fc[0] + f * (T["anchors"]["nose"][0] - fc[0]) - fx0) * W / CW  # face center, picture px
+    chin = (fc[1] + f * (T["anchors"]["chin"][1] - fc[1]) - fy0) * W / CW
     pick = outline_arms(sil, cx, chin, pic) if a.pieces == "outline" else search_arms(a.pieces, recs, sil, cx, chin)
     if not pick:
         raise SystemExit("no piece fits an arm in the picture")
@@ -346,3 +348,8 @@ p = sub.add_parser("arms"); p.add_argument("pieces"); p.add_argument("picture");
 p.add_argument("--elbow", type=float, default=0.42, help="where the elbow is, from shoulder (0) to the fingertips (1)")
 a = ap.parse_args()
 cmd_pieces(a) if a.cmd == "pieces" else cmd_arms(a)
+
+# steps.log in the work folder: this command, so a rebuild repeats the same flags
+import subprocess, sys, time  # noqa: E401,E402
+with open(os.path.join(os.path.dirname(os.path.abspath(a.build if a.cmd == 'arms' else a.out)), "steps.log"), "a", encoding="utf-8") as _f:
+    _f.write("%s  [%s] python %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), os.getcwd(), subprocess.list2cmdline(sys.argv)))

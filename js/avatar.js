@@ -666,6 +666,19 @@ if (FULL_BODY) {
   if (model.tune && typeof model.tune.legSway === 'number') t.def = clamp(model.tune.legSway, t.min, t.max);
   TUNE.push(t); tune.legSway = t.def;
 }
+// 腕の動き（model.arms があって、腕の揺れ物があるモデルだけ）: 待機・話すときの腕のゆれの強さ（0〜2）。ほかのモデルのパネル・書き出しは、前と同じ
+if (model.arms && typeof model.arms === 'object' && (model.physics || []).some((p) => p && p.type === 'arm')) {
+  const t = { key: 'armMotion', label: '腕の動き（腕のあるモデル）', min: 0, max: 2, def: 1, step: 0.05 };
+  if (typeof model.arms.motion === 'number') t.def = clamp(model.arms.motion, t.min, t.max);
+  TUNE.push(t); tune.armMotion = t.def;
+}
+// 胸の揺れ（model.bust があるモデルだけ）: 大きさと、重さ（0 ふわっ・はねる ↔ 1 ずっしり・遅れて ゆっくり止まる）
+if (model.bust && Array.isArray(model.bust.centers) && model.bust.centers.length) {
+  const a = { key: 'bustGain', label: '胸の揺れ', min: 0, max: 2, def: 1, step: 0.05 }, b = { key: 'bustHeft', label: '胸の重さ（ふわっ ↔ ずっしり）', min: 0, max: 1, def: 0.5, step: 0.05 };
+  if (typeof model.bust.gain === 'number') a.def = clamp(model.bust.gain, a.min, a.max);
+  if (typeof model.bust.heft === 'number') b.def = clamp(model.bust.heft, b.min, b.max);
+  TUNE.push(a, b); tune.bustGain = a.def; tune.bustHeft = b.def;
+}
 const HIP_STATIC = typeof model.hipStatic === 'number' ? model.hipStatic : 1;
 const LEG_CURVE = typeof model.legCurve === 'number' ? model.legCurve : 1, HIP_LEAN = typeof model.hipLean === 'number' ? model.hipLean : 0.45;
 // ---- 体のひねり（tune.bodyTwist。0 で前と同じ）----
@@ -1071,6 +1084,7 @@ function stepSway(dt, time) {
   stepEyeJig(dt, dv, dvy, time);
   const roll = Math.atan2(pose.sr, pose.cr);
   stepPhys(dt, dv, dvy, roll, time);
+  if (BUST) bustStep(dt);
   const steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
   // 振り向きの速さ（頭の回る軸から R0 だけ前にある点の、横の速さ px/秒）
   const yawS = pose.sinY * R0, yawV = lastYawS === null ? 0 : (yawS - lastYawS) / dt;
@@ -1429,6 +1443,77 @@ for (const spec of model.physics || []) {
   PHYS.push(s); PHYS_BY_ID[s.id] = s;
   for (const n of spec.layers) PHYS_BY_LAYER[n] = s;
 }
+// model.bust（書かなければ前と同じ）: 胸の揺れ。レイヤーを分けずに、体の絵（layers。省略で シャツ）の、胸ごとの丸い範囲（centers の点から 半径 r）を、
+// 左右 別々の ばね（少しずつ速さを変えて、そろって動かない）で ずらす。体が動いた ぶんだけ 遅れて、行きすぎて、戻る。
+// 重さ（tune.bustHeft）で、ばねの 速さ・止まりやすさ・遅れの 大きさを まとめて 変える（ふわっ: 速く はねる / ずっしり: 遅く 大きく 遅れて、早めに 止まる）
+const BUST = model.bust && Array.isArray(model.bust.centers) && model.bust.centers.length ? Object.assign({ r: 280, layers: ['シャツ', 'カーディガン影R', 'カーディガン影L'] }, model.bust) : null;
+const BUST_S = BUST ? BUST.centers.map((c, i) => ({ cx: +c[0], cy: +c[1], x: 0, y: 0, vx: 0, vy: 0, det: [0.94, 1.07][i % 2] })) : [];
+let bustLX = null, bustLY = null, bustVX = 0, bustVY = 0;
+function bustStep(dt) {
+  if (!BUST || !(dt > 0)) return;
+  const bx = body.sway + (body.turn ? 0.6 * BTW.zc * Math.sin(body.turn) : 0) + body.hip * 1.4 + headVX * 0.05;   // 胸から上だけのモデルは、体があまり動かないので、頭の動きも少し使う
+  const by = -body.breath * 7 - (body.life || 0) - body.act + body.by;
+  const vx = bustLX === null ? 0 : (bx - bustLX) / dt, vy = bustLY === null ? 0 : (by - bustLY) / dt;
+  bustLX = bx; bustLY = by;
+  const ax = vx - bustVX, ay = vy - bustVY; bustVX = vx; bustVY = vy;
+  const hf = tune.bustHeft ?? 0.5, g = (tune.bustGain ?? 1) * USER.body, M = BUST.r * 0.16;
+  const k = lerp(110, 32, hf), c = lerp(3.2, 6.8, hf), m = lerp(0.75, 1.45, hf) * g;
+  const sag = Math.sin(body.roll) * BUST.r * 0.06 * hf;   // 傾けた側へ、少し垂れる
+  const steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
+  for (const s of BUST_S) {
+    s.vx -= ax * m * 4; s.vy -= ay * m * 5;
+    for (let i = 0; i < steps; i++) {
+      s.vx += (-k * s.det * (s.x - sag) - c * s.vx) * h; s.x += s.vx * h;
+      s.vy += (-k * s.det * 1.15 * s.y - c * s.vy) * h; s.y += s.vy * h;
+    }
+    s.x = M * Math.tanh(s.x / M); s.y = M * Math.tanh(s.y / M);   // やわらかく 頭打ち（半径の 16%）
+  }
+}
+function bustShift(x, y, out) {
+  let dx = 0, dy = 0;
+  for (const s of BUST_S) {
+    const u = (x - s.cx) / BUST.r, v = (y - s.cy) / BUST.r, d2 = u * u + v * v;
+    if (d2 >= 1) continue;
+    const w = (1 - d2) * (1 - d2) * lerp(0.55, 1, sstep(-0.7, 0.7, v));   // 下の側ほど 大きく動く
+    dx += s.x * w; dy += s.y * w;
+  }
+  out[0] = x + dx; out[1] = y + dy;
+}
+window.__bust = () => BUST_S.map((s) => [Math.round(s.x * 10) / 10, Math.round(s.y * 10) / 10]);   // 確かめ用（読むだけ）
+for (const s of PHYS) s.off = 0;   // 腕: 止まる向き（ラジアン。physShift で、やわらかい頭打ちの外に足す。model.arms が無ければ 0 = 前と同じ）
+// model.arms（書かなければ前と同じ）: 腕を A ポーズのまま切って、ゆるめて見せる。角度は度、+ が体の側（内）。
+//   rest 上腕の内への傾き・bend 肘の曲げ（前腕を、上腕に対して内へ）・idle 待機のゆれ・talk 話すときのゆれ・breath 息を吸うと外へ・motion スライダーの初期値
+const ARMS = model.arms && typeof model.arms === 'object' && PHYS.some((s) => s.type === 'arm')
+  ? Object.assign({ rest: 0, bend: 0, idle: 1.5, talk: 2.5, breath: 1 }, model.arms) : null;
+const ARM_G = { kind: null, t0: null };
+// 腕の身ぶり（演技のボタン・キー）。u = 始まってからの秒。返すのは、内への角度（度）: [上腕, 前腕]。side: 画面の左の腕 −1 / 右 1
+const ARM_GESTURES = {
+  wave: { dur: 2.6, f: (u, side, e) => side > 0 ? [-55 * e, (-95 + 16 * Math.sin(u * 2 * Math.PI * 2.2)) * e] : [3 * e, 6 * e] },
+  shrug: { dur: 1.7, f: (u, side, e) => [8 * e, -55 * e] },
+};
+function armGesture(kind) { if (ARMS && ARM_GESTURES[kind]) { ARM_G.kind = kind; ARM_G.t0 = null; } }
+window.__armGesture = armGesture;
+function armStep(time) {
+  const t = time / 1000, m = tune.armMotion ?? 1, sp = life.on ? clamp(life.env * 2, 0, 1) : 0;
+  let g = null, gu = 0, ge = 0;
+  if (ARM_G.kind) {
+    if (ARM_G.t0 === null) ARM_G.t0 = t;   // 始まりは、次に描くコマの時計で決める
+    const G = ARM_GESTURES[ARM_G.kind];
+    gu = t - ARM_G.t0;
+    if (gu >= G.dur) ARM_G.kind = null;
+    else { g = G; ge = sstep(0, 0.35, gu) * (1 - sstep(G.dur - 0.45, G.dur, gu)); }
+  }
+  for (const s of PHYS) {
+    if (s.type !== 'arm') continue;
+    const side = s.side || (s.px < HX ? -1 : 1), fore = !!s.parent, ph = s.seed;
+    let d;
+    if (!fore) d = ARMS.rest + m * ((idle ? ARMS.idle * (0.6 * Math.sin(0.83 * t + ph) + 0.4 * Math.sin(0.37 * t + 2.1 * ph)) - ARMS.breath * (life.breath - 0.5) * 2 : 0)
+      + ARMS.talk * 0.5 * sp * Math.sin(2.3 * t + ph));
+    else d = ARMS.bend + m * ((idle ? ARMS.idle * 0.7 * Math.sin(1.1 * t + 1.3 * ph) : 0) + ARMS.talk * sp * Math.sin(2.9 * t + ph));
+    if (g) d += g.f(gu, side, ge)[fore ? 1 : 0];
+    s.off = side * d * DEG;
+  }
+}
 const forcedPhys = q.has('physPhi') ? +q.get('physPhi') : null, forcedPhysBy = q.has('physBy') ? +q.get('physBy') : 0;   // 確認用: 揺れを決まった量で止める
 let physPulse = 0;
 // 揺れ物の変形（モデルの座標の中で動かす。このあと attach の動きを掛ける）
@@ -1443,7 +1528,7 @@ function physShift(s, x, y, out) {
     // 正の角は、支点より下を画面の左へ回す。画面の左の腕（side −1）は、正が外、負が内。内へも外へも、やわらかく頭打ちにする
     const soft = (a, outM, inMM) => (a * side > 0 ? side * inMM * Math.tanh((a * side) / inMM) : -side * outM * Math.tanh((-a * side) / outM));
     const dx = x - s.px, dy = y - s.py, t = clamp(dy / s.len, 0, 1);
-    const aR = soft(s.phi, s.max, inM), aT = soft(s.phi2, s.max * 1.25, inM * 1.15);
+    const aR = s.off + soft(s.phi - s.off, s.max, inM), aT = s.off + soft(s.phi2 - s.off, s.max * 1.25, inM * 1.15);
     const a = aR + (aT - aR) * Math.pow(t, 1.5), c = Math.cos(a), sn = Math.sin(a);
     out[0] = s.px + dx * c - dy * sn; out[1] = s.py + dx * sn + dy * c;
     return;
@@ -1570,6 +1655,7 @@ function stepPhys(dt, dv, dvy, roll, time) {
   const dvyB = bvy - bodyVY; bodyVY = bvy;
   physPulse = idle ? Math.sin(time * 0.0023) : 0;
   const steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
+  if (ARMS) armStep(time);
   for (const s of PHYS) {
     if (forcedPhys !== null || forcedSway !== null) {
       s.phi = s.phi2 = forcedPhys !== null ? forcedPhys : forcedSway; s.by = forcedPhysBy;
@@ -1603,7 +1689,7 @@ function stepPhys(dt, dv, dvy, roll, time) {
     // 振り子は、頭（体）の傾きと同じ向きに振ると真下へ垂れる（headPose・bodyT は、roll が正で時計回り）。
     // 前は、振り子も布と同じ −roll で、傾きの 2 倍、横へ倒れていた（鎖・ピアスなど）。布の向きは、目で合わせてあるので変えない
     // 上へ伸びる毛（sprout）も、振り子と同じ向き（傾けた側へ、先が少し倒れる）
-    const ex = s.expr ? (s.expr[exprName] || 0) * DEG : 0;   // 表情ごとの向き（spec.expr）
+    const ex = (s.expr ? (s.expr[exprName] || 0) * DEG : 0) + s.off;   // 表情ごとの向き（spec.expr）+ 腕の止まる向き（model.arms）
     let rest = -(onBody ? body.roll : roll) * s.grav * (s.type === 'pendulum' || s.type === 'sprout' ? -1 : 1) + 0.004 * Math.sin(time * 0.0013 + s.seed) * (idle ? 1 : 0) + ex;
     if (s.turn) rest += s.turn * body.tw;   // spec.turn: 体の向きに合わせて、止まる向きをずらす（腕）
     if (s.liftY && onBody) rest += -(s.side || (s.px < HX ? -1 : 1)) * clamp(bvy * 0.00028 * s.liftY, -0.07, 0.07);   // spec.liftY: 体が沈むと、腕が外へ浮く
@@ -1945,7 +2031,13 @@ function legPart(L, info) {
     }
   } };
 }
-function classify(L) {
+function classify(L) {   // 胸の揺れ（model.bust）が掛かる体のレイヤーは、ふだんの動きの前に、胸の範囲をずらす
+  const p = classify0(L);
+  if (!BUST || !p || !BUST.layers.includes(L.name)) return p;
+  const inner = p.deform, t = [0, 0];
+  return Object.assign({}, p, { cell: Math.min(p.cell || 40, 28), deform: (x, y, out) => { bustShift(x, y, t); inner(t[0], t[1], out); } });
+}
+function classify0(L) {
   const n = L.name, path = L.path;
   if (PHYS_BY_LAYER[n]) return physPart(L, PHYS_BY_LAYER[n]);
   if (LEG_PART[n]) return legPart(L, LEG_PART[n]);
@@ -2721,6 +2813,12 @@ const HAND_KEYS = { w: 'wave', b: 'bye', g: 'both', p: 'peace', y: 'hai', u: 'pe
       const b = document.createElement('button'), kb = document.createElement('kbd');
       b.dataset.act = kind; b.textContent = label; kb.textContent = key; b.appendChild(kb); b.title = 'キーの ' + key + ' でも 出せます';
       b.addEventListener('click', () => gkPlay(kind));
+      root.appendChild(b);
+    }
+    if (ARMS) for (const [kind, label, key] of [['wave', '手をふる', 'W'], ['shrug', '肩をすくめる', 'Q']]) {   // 腕の身ぶり（model.arms のあるモデル。手の絵のギミックとは別）
+      const b = document.createElement('button'), kb = document.createElement('kbd');
+      b.dataset.arm = kind; b.textContent = label; kb.textContent = key; b.appendChild(kb); b.title = 'キーの ' + key + ' でも 出せます';
+      b.addEventListener('click', () => armGesture(kind));
       root.appendChild(b);
     }
     root.hidden = false; if (head) head.hidden = false;
@@ -5311,6 +5409,8 @@ addEventListener('keydown', (e) => {
   if ((e.key === 'n' || e.key === 'N') && EXPR['大泣き']) { gkPlay('naki'); return; }  // 演技: 大泣き
   if ((e.key === 'e' || e.key === 'E') && EXPR['仰天'] && EXPR['仰天'].irisK) { gkPlay('gyoten'); return; }  // 演技: 仰天（えーっ!?）
   if ((e.key === 'a' || e.key === 'A') && EXPR['激怒_怒鳴る']) { gkPlay('gekido'); return; }  // 演技: 激怒
+  if (ARMS && !HANDS && (e.key === 'w' || e.key === 'W')) { armGesture('wave'); return; }   // 腕の身ぶり（手の絵のギミックが無いモデル）
+  if (ARMS && (e.key === 'q' || e.key === 'Q')) { armGesture('shrug'); return; }
   if (HANDS && (e.key === 's' || e.key === 'S')) { if (!e.repeat) singSet('toggle'); return; }   // 実験 47b: 押しっぱなしの くり返しでは 切り替えない   // 実験 43: マイクで歌う
   if (SING.on && e.key === ' ') { e.preventDefault(); singTap(); return; }   // 歌っている間: 拍を 合わせる
   if (HANDS) { const hk = HAND_KEYS[e.key.toLowerCase()]; if (hk) { handPlay(hk); return; } }   // 手のギミック（キーは HAND_KEYS）
